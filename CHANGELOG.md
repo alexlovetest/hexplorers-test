@@ -1,6 +1,8 @@
 # Historial de cambios
 
-## 0.3.0 · En desarrollo
+## 0.3.0 · Modo proyector
+
+Entrega local en `feature/projector-mode`. El usuario confirmó el acceso directo, la sala de espera, el tablero público y los controles de presentación en escritorio. Quedan pendientes el acceso LAN, las pruebas con celulares físicos y el escaneo del QR con cámara. [Validación y traspaso](PROGRESS.md#cierre-de-la-030)
 
 - Primera etapa del modo proyector. El anfitrión puede copiar un enlace público de solo lectura desde la sala. La pantalla usa una sesión invitada independiente y recibe el tablero, los eventos y los resultados públicos mediante la conexión WebSocket existente. [Alcance y decisiones](docs/roadmap.md#4-pantalla-compartida-para-proyector--03)
 - Corregida la apertura directa de `/p/CODE` al cargar la aplicación.
