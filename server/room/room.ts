@@ -577,7 +577,7 @@ export class Room {
     for (const s of this.seats) if (s.kind === 'human') table.keep(s.seat);
     this.talk = this.newTalk();
     this.chat = chat.slice(-CHAT_KEEP);
-    if (m.phase === 'over' || m.phase === 'abandoned') this.reveal = this.revealMsg();
+    if (!this.rt.env.LOCAL_GUESTS_ONLY && (m.phase === 'over' || m.phase === 'abandoned')) this.reveal = this.revealMsg();
   }
 
   /** The newest carry any socket holds (the others' are older revisions of it). */
@@ -616,10 +616,12 @@ export class Room {
     const host = body?.host;
     if (!host || typeof host.user !== 'string' || typeof host.name !== 'string') return json(400, { error: 'A room needs a host.' });
     // Expand preset modules/knobs/target before checking a custom map, then run the full settings check.
-    const expanded = applySettings(DEFAULT_SETTINGS, { ...(body.settings ?? {}), map: body.custom !== undefined ? 'classic' : (body.settings?.map ?? DEFAULT_SETTINGS.map) }, null);
+    const localSettings = this.rt.env.LOCAL_GUESTS_ONLY ? { freeChat: false, rated: false } : {};
+    const requested = { ...body.settings, ...localSettings };
+    const expanded = applySettings(DEFAULT_SETTINGS, { ...requested, map: body.custom !== undefined ? 'classic' : (body.settings?.map ?? DEFAULT_SETTINGS.map) }, null);
     const custom = body.custom !== undefined ? checkRoomMap(body.custom, expanded.ok ? expanded.settings : { ...DEFAULT_SETTINGS, ...(body.settings ?? {}) }) : null;
     if (custom && !custom.ok) return json(400, { error: custom.error });
-    const settingsResult = applySettings(DEFAULT_SETTINGS, body.settings ?? {}, custom?.ok ? custom.map : null);
+    const settingsResult = applySettings(DEFAULT_SETTINGS, requested, custom?.ok ? custom.map : null);
     if (!settingsResult.ok) return json(400, { error: settingsResult.error });
     const settings = settingsResult.settings;
     const key = newKey((n) => this.rt.random(n));
@@ -737,7 +739,7 @@ export class Room {
     for (const ws of this.rt.sockets()) {
       if (ws === except || ws === this.closing) continue;
       const a = this.att(ws);
-      if (!a.u) continue;
+      if (!a.u || this.rt.activeGuest?.(a.u) === false || (a.w && this.meta?.settings.spectators === 'none')) continue;
       if (a.s != null && this.seats[a.s] && this.seats[a.s].gen !== a.g) continue;
       out.push({ ws, a });
     }
@@ -768,6 +770,8 @@ export class Room {
   }
 
   private send(ws: RoomSocket, msg: ServerMsg | string) {
+    const user = this.att(ws).u;
+    if (user && this.rt.activeGuest?.(user) === false) return ws.close(4401, 'Session ended.');
     const text = typeof msg === 'string' ? msg : JSON.stringify(msg);
     this.counters.sent++;
     this.counters.sentBytes += text.length;
@@ -810,7 +814,7 @@ export class Room {
   private viewKeyOf(a: Attachment): ViewKey | null {
     if (!this.table) return null;
     if (a.s != null && !a.w && this.seats[a.s]?.kind === 'human') return a.s;
-    if (a.w) return 'w';
+    if (a.w && this.meta?.settings.spectators !== 'none') return 'w';
     return null;
   }
 
@@ -887,6 +891,7 @@ export class Room {
   // ================================================================ frames
 
   private async frame(ws: RoomSocket, text: string) {
+    if (this.rt.env.LOCAL_GUESTS_ONLY && !this.rt.sockets().includes(ws)) return;
     const r = parseClientFrame(text);
     if (!r.ok) {
       if (r.code === 'big') return ws.close(1009, 'Frame too large.');
@@ -909,6 +914,8 @@ export class Room {
       this.error(ws, 'auth', 'Say hello first.');
       return ws.close(4401, 'Say hello first.');
     }
+    if (this.rt.activeGuest?.(a.u) === false) return ws.close(4401, 'Session ended.');
+    if (a.w && this.meta.settings.spectators === 'none') return ws.close(4403, 'No spectators.');
     if (a.s != null && this.seats[a.s] && this.seats[a.s].gen !== a.g) {
       this.notice({ socket: ws }, 'handedOff', a.s);
       return ws.close(4409, 'This seat moved to another device.');
@@ -967,6 +974,7 @@ export class Room {
       case 'handoff':
         return this.handoff(ws, a);
       case 'report':
+        if (this.rt.env.LOCAL_GUESTS_ONLY) return;
         return this.report(ws, a, msg);
       case 'rematch':
         return this.rematch(ws, a);
@@ -997,6 +1005,8 @@ export class Room {
       this.rt.services.blocked(who.user).catch(() => [] as string[]),
       seat < 0 && this.rt.services.aliases ? this.rt.services.aliases(who.user).catch(() => [] as string[]) : Promise.resolve([] as string[]),
     ]);
+    if (this.rt.env.LOCAL_GUESTS_ONLY && !this.rt.sockets().includes(ws)) return;
+    if (this.rt.activeGuest?.(who.user) === false) return ws.close(4401, 'Session ended.');
     this.blockedBy.set(who.user, blocked);
     // A guest who signed in to this account since they sat here: the seat is theirs, under the account's id.
     if (seat < 0 && old.length) {
@@ -1023,6 +1033,11 @@ export class Room {
     }
     const playing = m.phase !== 'harbour';
     const watch = seat < 0 && (playing || !!msg.watch);
+    if (seat < 0 && this.rt.env.LOCAL_GUESTS_ONLY &&
+      this.live(ws).filter(({ a }) => a.s == null && a.u !== who.user).length >= 16) {
+      this.error(ws, 'full', 'Too many guests without seats.');
+      return ws.close(4429, 'Too many guests without seats.');
+    }
     if (watch) {
       if (m.settings.spectators === 'none') {
         this.error(ws, 'watch', 'This room has no spectators.');
@@ -1044,6 +1059,12 @@ export class Room {
           this.send(x.ws, { t: 'error', code: 'replaced', error: 'This seat was opened in another tab.' });
           x.ws.close(4409, 'Opened elsewhere.');
         }
+      }
+    }
+    if (this.rt.activeGuest?.(who.user) === false) return ws.close(4401, 'Session ended.');
+    if (this.rt.env.LOCAL_GUESTS_ONLY) {
+      for (const old of this.live(ws)) {
+        if (old.a.u === who.user) old.ws.close(4409, 'Opened elsewhere.');
       }
     }
     this.setAtt(ws, a);
@@ -1196,6 +1217,7 @@ export class Room {
 
   private async claim(ws: RoomSocket, a: Attachment, msg: Extract<ClientMsg, { t: 'claim' }>) {
     if (!this.inHarbour(ws)) return;
+    if (a.w && this.rt.env.LOCAL_GUESTS_ONLY) return this.error(ws, 'watch', 'Join as a player to take a seat.');
     const target = this.seats[msg.seat];
     if (!target) return this.error(ws, 'seat', 'No such seat.');
     if (target.kind === 'bot' || (target.kind === 'human' && target.user !== a.u)) return this.error(ws, 'taken', 'That seat is taken.');
@@ -1205,6 +1227,7 @@ export class Room {
       if (!ok) return this.error(ws, 'name', 'Choose another name.');
       name = ok.slice(0, NAME_MAX);
     } else if (target.kind === 'human') name = target.name;
+    if (a.u && this.rt.activeGuest?.(a.u) === false) return ws.close(4401, 'Session ended.');
     // (Checked again after the wait: the queue kept everyone else out, but be plain about it.)
     const t2 = this.seats[msg.seat];
     if (t2.kind === 'bot' || (t2.kind === 'human' && t2.user !== a.u)) return this.error(ws, 'taken', 'That seat is taken.');
@@ -1261,7 +1284,8 @@ export class Room {
   private settings(ws: RoomSocket, a: Attachment, patch: Partial<RoomSettings>) {
     if (!this.inHarbour(ws) || !this.isHost(ws, a)) return;
     const m = this.meta!;
-    const r = applySettings(m.settings, patch, this.custom);
+    const localSettings = this.rt.env.LOCAL_GUESTS_ONLY ? { freeChat: false, rated: false } : {};
+    const r = applySettings(m.settings, { ...patch, ...localSettings }, this.custom);
     if (!r.ok) return this.error(ws, 'settings', r.error);
     if (r.settings.seats < this.seats.length) {
       // Someone in a seat that goes moves up into one that stays: an open one, else the crew's.
@@ -1287,6 +1311,9 @@ export class Room {
       this.saveRoom();
     }
     const before = m.settings;
+    if (r.settings.spectators === 'none') {
+      for (const { ws: watcher } of this.watchers()) watcher.close(4403, 'No spectators.');
+    }
     m.settings = r.settings;
     // (A change to the game itself asks everyone to be ready again; the table's manners don't.)
     const changed = (Object.keys(r.settings) as (keyof RoomSettings)[]).some((k) => READY_AGAIN.has(k) && JSON.stringify(before[k]) !== JSON.stringify(r.settings[k]));
@@ -1880,6 +1907,7 @@ export class Room {
     const wantBytes = fromB64url(want)!;
     if (!got || !sameBytes(got, wantBytes)) return { ok: false, error: 'That link isn’t a seat.' };
     if (exp < this.rt.now()) return { ok: false, error: 'That link has run out.' };
+    if (this.rt.activeGuest?.(user) === false) return { ok: false, error: 'Session ended.' };
     if (gen !== s.gen) return { ok: false, error: 'That link was used already.' };
     if (mine >= 0 && mine !== seat) return { ok: false, error: 'You hold another seat here.' };
     if (s.user === user) return { ok: true, seat };
@@ -2225,9 +2253,11 @@ export class Room {
     this.overTell = true;
     this.writeJournal('end');
     this.saveRoom();
-    this.reveal = this.revealMsg();
     this.lastTimers = null;
-    this.queueMsg('all', this.reveal);
+    if (!this.rt.env.LOCAL_GUESTS_ONLY) {
+      this.reveal = this.revealMsg();
+      this.queueMsg('all', this.reveal);
+    }
     this.broadcastRoom();
     this.log('over', { turns: t.state.turn, seq: t.state.seq });
   }
@@ -2241,8 +2271,10 @@ export class Room {
       this.journal.turns.push([this.open.turn, this.open.entries]);
       this.open = { ...this.open, entries: [] };
       m.results = this.results();
-      this.reveal = this.revealMsg();
-      this.queueMsg('all', this.reveal);
+      if (!this.rt.env.LOCAL_GUESTS_ONLY) {
+        this.reveal = this.revealMsg();
+        this.queueMsg('all', this.reveal);
+      }
       this.writeJournal('end');
     }
     this.saveRoom();
@@ -2293,6 +2325,7 @@ export class Room {
 
   /** The finished game to the services (its replay, ratings and stats), then its replay id to the table. */
   private async archive() {
+    if (this.rt.env.LOCAL_GUESTS_ONLY) return;
     const m = this.meta!;
     const t = this.table;
     if (!t || !m.results) return;

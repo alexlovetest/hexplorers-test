@@ -46,6 +46,7 @@ export interface Identity {
 
 export interface Services extends RoomServices {
   /** A new guest: a random id and a bearer token (shown once; only its hash is kept). */
+  revokeGuest?(user: string): Promise<void>;
   guest(name?: string): Promise<{ user: string; token: string; name: string }>;
   /** A finished game's replay (the JSON as stored), or null. */
   replay(id: string): Promise<string | null>;
@@ -58,6 +59,8 @@ export interface Services extends RoomServices {
   tick?(): Promise<void>;
 }
 
+export const LOCAL_GUEST_TTL_MS = 12 * 60 * 60 * 1000;
+
 const TOKEN_PREFIX = 'xg1';
 
 export function createServices(o: { db: ServiceDb; blobs: BlobStore; env: ServerEnv; rooms: RoomDirectory; now?: () => number; random?: RandomBytes }): Services {
@@ -67,11 +70,13 @@ export function createServices(o: { db: ServiceDb; blobs: BlobStore; env: Server
   const secret = (): Uint8Array<ArrayBuffer> => fromHex(env.TOKEN_SECRET) ?? (new TextEncoder().encode(env.TOKEN_SECRET) as Uint8Array<ArrayBuffer>);
   const mac = async (user: string, part: string) => (await hmacSha256(secret(), `guest|${user}|${part}`)).slice(0, 16);
 
+  const local = env.LOCAL_GUESTS_ONLY;
+  const prefix = local ? 'xgl1' : TOKEN_PREFIX;
   const services: Services = {
     async guest(name) {
       const user = newId('g_', 9, random);
       const part = b64url(random(24));
-      const token = `${TOKEN_PREFIX}.${user}.${part}.${b64url(await mac(user, part))}`;
+      const token = `${prefix}.${user}.${part}.${b64url(await mac(user, part))}`;
       const clean = (name && moderateText(name, 'name')) || `Deckhand ${1000 + (random(2)[0] * 256 + random(2)[1]) % 9000}`;
       await db.run('INSERT INTO guests(user, token_hash, name, created_at) VALUES (?, ?, ?, ?)', user, hex(await sha256(part)), clean.slice(0, NAME_MAX), now());
       return { user, token, name: clean.slice(0, NAME_MAX) };
@@ -79,14 +84,15 @@ export function createServices(o: { db: ServiceDb; blobs: BlobStore; env: Server
 
     async identify(token) {
       if (typeof token !== 'string' || token.length > 512) return null;
-      const [prefix, user, part, sig] = token.split('.');
-      if (prefix !== TOKEN_PREFIX || !user || !part || !sig) return null;
+      const [kind, user, part, sig, extra] = token.split('.');
+      if (kind !== prefix || !user || !part || !sig || extra !== undefined) return null;
       // (The MAC first: a forged token never reaches the database.)
       const got = fromB64url(sig);
       if (!got || !sameBytes(got, await mac(user, part))) return null;
-      const row = await db.first<{ token_hash: string; name: string }>('SELECT token_hash, name FROM guests WHERE user = ?', user);
+      const row = await db.first<{ token_hash: string; name: string; created_at: number }>('SELECT token_hash, name, created_at FROM guests WHERE user = ?', user);
       if (!row || row.token_hash !== hex(await sha256(part))) return null;
-      return { user, name: row.name, guest: true };
+      if (local && row.created_at <= now() - LOCAL_GUEST_TTL_MS) return null;
+      return { user, name: row.name, guest: true, ...(local && { quickTalk: true }) };
     },
 
     async finishGame(game: FinishedGame) {
@@ -137,6 +143,12 @@ export function createServices(o: { db: ServiceDb; blobs: BlobStore; env: Server
     },
   };
   // (The features' hooks: accounts, push, ratings and the rest wrap what they extend.)
-  extendServices(services, { db, blobs, env, rooms, now, random });
+  if (local) {
+    services.revokeGuest = async (user) => { await db.run('DELETE FROM guests WHERE user = ?', user); };
+    services.notify = async () => {};
+    services.tick = async () => { await db.run('DELETE FROM guests WHERE created_at <= ?', now() - LOCAL_GUEST_TTL_MS); };
+  } else {
+    extendServices(services, { db, blobs, env, rooms, now, random });
+  }
   return services;
 }

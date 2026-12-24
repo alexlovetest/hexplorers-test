@@ -51,6 +51,7 @@ export interface RoomRuntime {
   /** Keep the runtime alive for work after a response (Cloudflare's waitUntil). */
   waitUntil(p: Promise<unknown>): void;
   readonly env: ServerEnv;
+  activeGuest?(user: string): boolean;
   /** The account-wide services (results, ratings, replays, push, moderation). */
   readonly services: RoomServices;
 }
@@ -139,6 +140,7 @@ export interface ServerEnv {
   TOKEN_SECRET: string;
   /** Build id the server runs (clients on another PROTO are told to reload). */
   BUILD: string;
+  LOCAL_GUESTS_ONLY?: boolean;
   TURNSTILE_SITE_KEY?: string;
   TURNSTILE_SECRET?: string;
   GOOGLE_CLIENT_ID?: string;

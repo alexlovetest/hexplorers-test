@@ -75,8 +75,26 @@ export async function who(req: Request, ctx: HttpContext) {
 export async function body(req: Request, max: number): Promise<unknown | undefined> {
   const len = Number(req.headers.get('content-length') ?? 0);
   if (len > max) return undefined;
-  const text = await req.text();
-  if (text.length > max) return undefined;
+  if (!req.body) return {};
+  const reader = req.body.getReader();
+  const decoder = new TextDecoder();
+  let size = 0;
+  let text = '';
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      if (size > max) {
+        await reader.cancel();
+        return undefined;
+      }
+      text += decoder.decode(value, { stream: true });
+    }
+    text += decoder.decode();
+  } finally {
+    reader.releaseLock();
+  }
   try {
     return text ? JSON.parse(text) : {};
   } catch {
@@ -88,7 +106,7 @@ export async function body(req: Request, max: number): Promise<unknown | undefin
 export function originAllowed(req: Request, env: ServerEnv): boolean {
   const origin = req.headers.get('origin');
   // (Browsers always send one with a socket; a missing one isn't a browser, which no cookie protects anyway.)
-  if (!origin) return true;
+  if (!origin) return !env.LOCAL_GUESTS_ONLY;
   const allowed = new Set<string>();
   try {
     allowed.add(new URL(env.PUBLIC_URL).origin);
@@ -97,6 +115,7 @@ export function originAllowed(req: Request, env: ServerEnv): boolean {
   }
   for (const o of (env.ALLOWED_ORIGINS ?? '').split(',')) if (o.trim()) allowed.add(o.trim().replace(/\/$/, ''));
   if (allowed.has(origin)) return true;
+  if (env.LOCAL_GUESTS_ONLY) return false;
   try {
     return new URL(origin).host === (req.headers.get('host') ?? new URL(req.url).host);
   } catch {

@@ -27,7 +27,7 @@ export function features(env: ServerEnv): FeatureFlags {
     push: false,
     turnstile: !!(env.TURNSTILE_SECRET && env.TURNSTILE_SITE_KEY),
     og: false,
-    ...featureFlags(env),
+    ...(env.LOCAL_GUESTS_ONLY ? {} : featureFlags(env)),
   };
 }
 
@@ -50,8 +50,9 @@ async function turnstileOk(env: ServerEnv, token: string | undefined, ip: string
 // ------------------------------------------------------------------ the routes
 
 const config: Handler = async (_req, _p, ctx) => {
-  const c: ServerConfig = { ...featureConfig(ctx.env), proto: PROTO, build: ctx.env.BUILD || BUILD, features: features(ctx.env) };
-  if (ctx.env.VAPID_PUBLIC_KEY) c.vapidPublicKey = ctx.env.VAPID_PUBLIC_KEY;
+  const c: ServerConfig = { ...(ctx.env.LOCAL_GUESTS_ONLY ? {} : featureConfig(ctx.env)), proto: PROTO, build: ctx.env.BUILD || BUILD, features: features(ctx.env) };
+  if (ctx.env.LOCAL_GUESTS_ONLY) c.localGuestsOnly = true;
+  if (!ctx.env.LOCAL_GUESTS_ONLY && ctx.env.VAPID_PUBLIC_KEY) c.vapidPublicKey = ctx.env.VAPID_PUBLIC_KEY;
   if (c.features.turnstile) c.turnstileSiteKey = ctx.env.TURNSTILE_SITE_KEY;
   return json(200, c);
 };
@@ -66,6 +67,7 @@ const guest: Handler = async (req, _p, ctx) => {
 };
 
 const me: Handler = async (req, _p, ctx) => {
+  if (ctx.env.LOCAL_GUESTS_ONLY && await limited(ctx, 'me', 60, 30)) return fail(429, 'Too many attempts.');
   const id = await who(req, ctx);
   if (!id) return fail(401, 'Sign in again.');
   return json(200, { user: id.user, name: id.name, handle: id.handle, guest: id.guest });
@@ -96,6 +98,7 @@ const roomCard: Handler = async (_req, p, ctx) => {
 };
 
 const roomMap: Handler = async (req, p, ctx) => {
+  if (ctx.env.LOCAL_GUESTS_ONLY && await limited(ctx, 'map', 20, 10)) return fail(429, 'Too many attempts.');
   if (!originAllowed(req, ctx.env)) return fail(403, 'Not from this site.');
   if (!ROOM_CODE_RE.test(p.code)) return fail(404, 'No such room.');
   const id = await who(req, ctx);
@@ -111,6 +114,25 @@ const replay: Handler = async (_req, p, ctx) => {
   if (!text) return fail(404, 'No such replay.');
   return new Response(text, { status: 200, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'public, max-age=86400, immutable' } });
 };
+
+const localLogout: Handler = async (req, _p, ctx) => {
+  if (!originAllowed(req, ctx.env)) return fail(403, 'Not from this site.');
+  if (await limited(ctx, 'logout', 20, 20)) return fail(429, 'Too many attempts.');
+  const id = await who(req, ctx);
+  if (!id?.guest || !ctx.services.revokeGuest) return fail(401, 'Sign in again.');
+  await ctx.services.revokeGuest(id.user);
+  return json(200, { ok: true });
+};
+
+const LOCAL_ROUTES: Route[] = [
+  { method: 'GET', path: '/api/config', handler: config },
+  { method: 'POST', path: '/api/guest', handler: guest },
+  { method: 'GET', path: '/api/me', handler: me },
+  { method: 'POST', path: '/api/rooms', handler: createRoom },
+  { method: 'GET', path: '/api/rooms/:code', handler: roomCard },
+  { method: 'POST', path: '/api/rooms/:code/map', handler: roomMap },
+  { method: 'POST', path: '/api/auth/logout', handler: localLogout },
+];
 
 /** A feature that is planned but not built yet: its prefix answers 501, saying which. */
 const planned = (feature: string): Handler => async () => fail(501, `${feature} isn’t available on this server yet.`, 'planned');
@@ -163,7 +185,7 @@ export async function handleApi(req: Request, ctx: HttpContext): Promise<Respons
   }
   if (!path.startsWith('/api/') && path !== '/api' && !path.startsWith('/og/')) return null;
   let allowed = false;
-  for (const r of ROUTES) {
+  for (const r of ctx.env.LOCAL_GUESTS_ONLY ? LOCAL_ROUTES : ROUTES) {
     const params = matchPath(r.path, path);
     if (!params) continue;
     allowed = true;

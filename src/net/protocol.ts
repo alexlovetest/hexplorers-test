@@ -341,6 +341,7 @@ export interface ServerConfig {
   proto: number;
   build: string;
   features: FeatureFlags;
+  localGuestsOnly?: boolean;
   vapidPublicKey?: string;
   turnstileSiteKey?: string;
 }

@@ -90,6 +90,10 @@ export class NodeServiceDb implements ServiceDb {
     if (path !== ':memory:') this.sql.exec('PRAGMA journal_mode = WAL');
   }
 
+  activeGuest(user: string, cutoff: number): boolean {
+    return this.sql.exec('SELECT 1 FROM guests WHERE user = ? AND created_at > ?', user, cutoff).toArray().length > 0;
+  }
+
   async all<T = Record<string, SqlValue>>(query: string, ...bindings: SqlValue[]): Promise<T[]> {
     return this.sql.exec<T>(query, ...bindings).toArray();
   }

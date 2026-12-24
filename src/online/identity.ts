@@ -10,6 +10,7 @@ import { createGuest } from './api';
 import { ownSailor, tabStorage } from './tabs';
 
 /** The guest (or account) token and its public id. The token is a secret: storage only, never a URL or a log. */
+const LOCAL_IDENTITY_KEY = 'exploratory.online.localGuest';
 const IDENTITY_KEY = 'exploratory.online.identity';
 /** The singleplayer page's own keys (see ui/App.tsx): the name, and the set-up with the colour and avatar. */
 const NAME_KEY = 'exploratory.name';
@@ -60,23 +61,45 @@ function remember(store: KeyStore | null, id: Identity | null) {
 }
 
 /** The identity kept on this device, if a sound one is. */
-export function loadIdentity(store = storage()): Identity | null {
+export function loadIdentity(store?: KeyStore | null): Identity | null {
+  if (store === undefined) {
+    const local = loadStoredIdentity(tabStorage(), LOCAL_IDENTITY_KEY) ?? memoryLocal;
+    if (local) return local;
+  }
+  return loadStoredIdentity(store === undefined ? storage() : store, IDENTITY_KEY);
+}
+
+let memoryLocal: Identity | null = null;
+function loadStoredIdentity(store: KeyStore | null, key: string): Identity | null {
   try {
-    const v = JSON.parse(read(store, IDENTITY_KEY) ?? 'null') as Partial<Identity> | null;
-    if (!v || typeof v.user !== 'string' || typeof v.token !== 'string' || !v.user || !v.token) return remembered(store);
+    const v = JSON.parse(read(store, key) ?? 'null') as Partial<Identity> | null;
+    if (!v || typeof v.user !== 'string' || typeof v.token !== 'string' || !v.user || !v.token) return key === IDENTITY_KEY ? remembered(store) : null;
     return { user: v.user, token: v.token, name: typeof v.name === 'string' ? v.name : '', guest: v.guest !== false, ...(typeof v.handle === 'string' && { handle: v.handle }) };
   } catch {
-    return remembered(store);
+    return key === IDENTITY_KEY ? remembered(store) : null;
   }
 }
 
-export function saveIdentity(id: Identity, store = storage()) {
+export function saveIdentity(id: Identity, store?: KeyStore | null) {
+  if (store === undefined && id.token.startsWith('xgl1.')) {
+    memoryLocal = write(tabStorage(), LOCAL_IDENTITY_KEY, JSON.stringify(id)) ? null : id;
+    return;
+  }
+  store = store === undefined ? storage() : store;
   // (Kept in memory only when storage wouldn't take it.)
   remember(store, write(store, IDENTITY_KEY, JSON.stringify(id)) ? null : id);
 }
 
 /** Forget the identity (the server refused its token): the next online step makes a new one. */
-export function forgetIdentity(store = storage()) {
+export function forgetIdentity(store?: KeyStore | null) {
+  if (store === undefined) {
+    if (memoryLocal || read(tabStorage(), LOCAL_IDENTITY_KEY)) {
+      memoryLocal = null;
+      write(tabStorage(), LOCAL_IDENTITY_KEY, null);
+      return;
+    }
+    store = storage();
+  }
   remember(store, null);
   write(store, IDENTITY_KEY, null);
 }
@@ -142,7 +165,7 @@ export function sailorName(rand = Math.random): string {
  * `store` are for tests.
  */
 export async function ensureGuest(name: string, o: { f?: typeof fetch; base?: string; store?: KeyStore | null } = {}): Promise<Identity> {
-  const store = o.store === undefined ? storage() : o.store;
+  const store = o.store;
   const kept = loadIdentity(store);
   if (kept) return kept;
   const made = await createGuest(cleanName(name) || sailorName(), { f: o.f, base: o.base });

@@ -15,6 +15,7 @@ import type { Duplex } from 'node:stream';
 import { WebSocketServer, WebSocket } from 'ws';
 import { PING, PONG, ROOM_CODE_RE } from '../../src/net/protocol';
 import type { RoomRuntime, RoomServices, RoomSocket, ServerEnv } from '../core/ports';
+import { Buckets } from '../http/kit';
 import { Room } from '../room/room';
 import type { RoomDirectory } from '../services';
 import { NodeSql } from './sql';
@@ -25,7 +26,8 @@ export class NodeSocket implements RoomSocket {
   constructor(readonly ws: WebSocket) {}
 
   send(data: string) {
-    if (this.ws.readyState === WebSocket.OPEN) this.ws.send(data);
+    if (this.ws.bufferedAmount > 1024 * 1024) this.ws.terminate();
+    else if (this.ws.readyState === WebSocket.OPEN) this.ws.send(data);
   }
 
   close(code?: number, reason?: string) {
@@ -68,7 +70,11 @@ class NodeRoomRuntime implements RoomRuntime {
   }
 
   sockets(tag?: string): RoomSocket[] {
-    return tag ? [] : [...this.socks];
+    return tag ? [] : [...this.socks].filter((socket) => socket.ws.readyState === WebSocket.OPEN);
+  }
+
+  get activeGuest() {
+    return this.host.activeGuest;
   }
 
   tagsOf(): string[] {
@@ -135,14 +141,11 @@ class NodeRoomRuntime implements RoomRuntime {
 /** Every room this process hosts: made on demand, evicted when idle, woken by their alarms. */
 export class RoomHost implements RoomDirectory {
   private rooms = new Map<string, { rt: NodeRoomRuntime; room: Room; idleSince: number | null }>();
-  private wss = new WebSocketServer({
-    noServer: true,
-    // (Context takeover both ways, as Cloudflare negotiates: small messages compress to a few bytes.)
-    perMessageDeflate: { threshold: 32, zlibDeflateOptions: { level: 6 } },
-    maxPayload: 64 * 1024,
-  });
+  private readonly wss: WebSocketServer;
+  private readonly socketLimits = new Buckets();
+  private upgrades = 0;
+  private pending = 0;
   private sweeper: ReturnType<typeof setInterval>;
-  /** Shut down: the sockets it closes on the way out are no news to rooms whose files are closed. */
   private shut = false;
 
   constructor(
@@ -150,7 +153,14 @@ export class RoomHost implements RoomDirectory {
     readonly env: ServerEnv,
     readonly services: () => RoomServices,
     private evictAfterMs = 5 * 60_000,
+    readonly activeGuest?: (user: string) => boolean,
   ) {
+    this.wss = new WebSocketServer({
+      noServer: true,
+      perMessageDeflate: env.LOCAL_GUESTS_ONLY ? false : { threshold: 32, zlibDeflateOptions: { level: 6 } },
+      maxPayload: 64 * 1024,
+      autoPong: !env.LOCAL_GUESTS_ONLY,
+    });
     mkdirSync(dir, { recursive: true });
     // Rooms with an alarm come back after a restart (their files say when).
     for (const f of readdirSync(dir)) {
@@ -212,30 +222,73 @@ export class RoomHost implements RoomDirectory {
 
   /** A socket upgrade for a room (the origin was checked by the caller). */
   async upgrade(code: string, req: IncomingMessage, socket: Duplex, head: Buffer) {
-    const e = this.get(code);
     const refuse = (status: number, error: string) => {
       socket.write(`HTTP/1.1 ${status} ${status === 404 ? 'Not Found' : 'Unavailable'}\r\nContent-Type: application/json\r\nConnection: close\r\n\r\n${JSON.stringify({ error })}`);
       socket.destroy();
     };
+    const local = this.env.LOCAL_GUESTS_ONLY;
+    const peer = req.socket.remoteAddress ?? 'unknown';
+    if (local && (this.upgrades + this.wss.clients.size >= 128 ||
+      !this.socketLimits.take(peer, 30, 24, Date.now()))) return refuse(429, 'Too many connections.');
+    const e = this.get(code);
     if (!e) return refuse(404, 'No such room.');
-    const ok = await e.room.admit();
-    if (!ok.ok) return refuse(ok.status, ok.error);
+    this.upgrades++;
+    try {
+      const ok = await e.room.admit();
+      if (!ok.ok) return refuse(ok.status, ok.error);
+      if (this.shut || socket.destroyed) return;
+      if (local && (this.pending >= 16 || e.rt.socks.size >= 48 ||
+        [...e.rt.socks].filter((s) => !this.guestOf(s)).length >= 4)) return refuse(429, 'Try connecting again shortly.');
+      this.accept(e, req, socket, head);
+    } finally {
+      this.upgrades--;
+    }
+  }
+
+  private accept(e: { rt: NodeRoomRuntime; room: Room; idleSince: number | null }, req: IncomingMessage, socket: Duplex, head: Buffer) {
+    const local = this.env.LOCAL_GUESTS_ONLY;
     this.wss.handleUpgrade(req, socket, head, (ws) => {
       const s = new NodeSocket(ws);
       e.rt.socks.add(s);
       e.idleSince = null;
       e.room.opened(s);
+      const limit = new Buckets();
+      let awaitingHello = !!local;
+      if (awaitingHello) this.pending++;
+      const deadline = local ? setTimeout(() => ws.terminate(), 3000) : undefined;
+      const admitted = () => {
+        if (!awaitingHello) return;
+        awaitingHello = false;
+        this.pending--;
+        clearTimeout(deadline);
+      };
+      const allowFrame = () => !local || limit.take('frames', 600, 40, Date.now());
+      const validGuest = () => {
+        const user = this.guestOf(s);
+        return !!user && this.activeGuest?.(user) !== false;
+      };
+      if (local) ws.on('ping', (data) => {
+        if (!allowFrame()) ws.terminate();
+        else if (validGuest()) ws.pong(data);
+      });
       ws.on('message', (data, binary) => {
+        if (!allowFrame()) return ws.terminate();
         if (binary) {
-          void e.room.webSocketMessage(s, new Uint8Array(data as Buffer).buffer as ArrayBuffer);
+          void e.room.webSocketMessage(s, new Uint8Array(data as Buffer).buffer as ArrayBuffer).catch(() => ws.terminate());
           return;
         }
         const text = data.toString();
         // The heartbeat never reaches the room (Cloudflare's auto-response).
-        if (text === PING) return s.send(PONG);
-        void e.room.webSocketMessage(s, text).catch(() => undefined);
+        if (text === PING) {
+          if (!local || validGuest()) s.send(PONG);
+          return;
+        }
+        void e.room.webSocketMessage(s, text).then(() => {
+          if (this.guestOf(s)) admitted();
+        }).catch(() => ws.terminate());
       });
       ws.on('close', (code, reason) => {
+        admitted();
         e.rt.socks.delete(s);
         if (this.shut) return;
         if (!e.rt.socks.size) e.idleSince = Date.now();
@@ -245,10 +298,26 @@ export class RoomHost implements RoomDirectory {
     });
   }
 
+  private guestOf(s: NodeSocket): string | undefined {
+    return (s.deserializeAttachment() as { u?: string } | null)?.u;
+  }
+
+  disconnectGuest(user: string) {
+    for (const { rt } of this.rooms.values()) {
+      for (const s of rt.socks) if (this.guestOf(s) === user) s.close(4401, 'Session ended.');
+    }
+  }
+
   /** Rooms nobody is connected to leave memory (their alarms stay armed and bring them back). */
   private evict() {
     const now = Date.now();
     for (const [code, e] of this.rooms) {
+      if (this.activeGuest) {
+        for (const s of e.rt.socks) {
+          const user = this.guestOf(s);
+          if (user && !this.activeGuest(user)) s.close(4401, 'Session ended.');
+        }
+      }
       if (e.rt.socks.size || e.idleSince === null || now - e.idleSince < this.evictAfterMs) continue;
       this.rooms.delete(code);
       if (e.rt.getAlarm() === null) {

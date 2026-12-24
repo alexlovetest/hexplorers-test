@@ -13,7 +13,7 @@ import { BUILD } from '../../src/net/build';
 import type { BlobStore, ServerEnv } from '../core/ports';
 import { handleApi, roomSocket, type HttpContext } from '../http/router';
 import { renderPage } from '../features/og';
-import { createServices, migrate, type Services } from '../services';
+import { createServices, LOCAL_GUEST_TTL_MS, migrate, type Services } from '../services';
 import { RoomHost } from './runtime';
 import { NodeServiceDb } from './sql';
 
@@ -88,11 +88,12 @@ async function toRequest(req: IncomingMessage): Promise<Request | null> {
   const url = `http://${req.headers.host ?? 'localhost'}${req.url ?? '/'}`;
   const headers = new Headers();
   for (const [k, v] of Object.entries(req.headers)) if (typeof v === 'string') headers.set(k, v);
+  if (Number(headers.get('content-length')) > MAX_BODY) return null;
   let body: Buffer | undefined;
   if (req.method !== 'GET' && req.method !== 'HEAD') {
     const chunks: Buffer[] = [];
     let n = 0;
-    for await (const c of req) {
+    for await (const c of req.iterator({ destroyOnReturn: false })) {
       n += (c as Buffer).length;
       if (n > MAX_BODY) return null;
       chunks.push(c as Buffer);
@@ -102,20 +103,26 @@ async function toRequest(req: IncomingMessage): Promise<Request | null> {
   return new Request(url, { method: req.method, headers, body: body ? new Uint8Array(body) : undefined });
 }
 
-export async function createOnline(o: { root: string; publicUrl?: string; build?: string; dataDir?: string }): Promise<OnlineApp> {
+export async function createOnline(o: { root: string; publicUrl?: string; build?: string; dataDir?: string; localGuestsOnly?: boolean }): Promise<OnlineApp> {
   const dataDir = o.dataDir ?? join(o.root, '.data');
   mkdirSync(dataDir, { recursive: true, mode: 0o700 });
-  const sec = secrets(dataDir);
-  const e = process.env;
+  const local = o.localGuestsOnly === true;
+  const tokenFile = join(dataDir, 'local-token');
+  if (local && !existsSync(tokenFile)) writeFileSync(tokenFile, randomBytes(32).toString('hex'), { mode: 0o600, flag: 'wx' });
+  const localToken = local ? readFileSync(tokenFile, 'utf8') : null;
+  if (localToken !== null && !/^[a-f0-9]{64}$/.test(localToken)) throw new Error('Invalid local session key.');
+  const sec = local ? null : secrets(dataDir);
+  const e = local ? {} : process.env;
   const env: ServerEnv = {
     PUBLIC_URL: o.publicUrl ?? e.PUBLIC_URL ?? 'http://localhost:5173',
     ALLOWED_ORIGINS: e.ALLOWED_ORIGINS,
-    TOKEN_SECRET: e.TOKEN_SECRET ?? sec.TOKEN_SECRET,
+    TOKEN_SECRET: localToken ?? e.TOKEN_SECRET ?? sec!.TOKEN_SECRET,
+    LOCAL_GUESTS_ONLY: local,
     BUILD: o.build ?? BUILD,
     TURNSTILE_SITE_KEY: e.TURNSTILE_SITE_KEY,
     TURNSTILE_SECRET: e.TURNSTILE_SECRET,
-    VAPID_PUBLIC_KEY: e.VAPID_PUBLIC_KEY ?? sec.VAPID_PUBLIC_KEY,
-    VAPID_PRIVATE_KEY: e.VAPID_PRIVATE_KEY ?? sec.VAPID_PRIVATE_KEY,
+    VAPID_PUBLIC_KEY: e.VAPID_PUBLIC_KEY ?? sec?.VAPID_PUBLIC_KEY,
+    VAPID_PRIVATE_KEY: e.VAPID_PRIVATE_KEY ?? sec?.VAPID_PRIVATE_KEY,
     VAPID_SUBJECT: e.VAPID_SUBJECT ?? 'mailto:admin@localhost',
     RESEND_API_KEY: e.RESEND_API_KEY,
     EMAIL_FROM: e.EMAIL_FROM,
@@ -131,8 +138,17 @@ export async function createOnline(o: { root: string; publicUrl?: string; build?
   }
   const blobs = new FolderBlobs(join(dataDir, 'blobs'));
   let services: Services | null = null;
-  const host = new RoomHost(join(dataDir, 'rooms'), env, () => services!);
+  const host = new RoomHost(join(dataDir, 'rooms'), env, () => services!, undefined,
+    local ? (user) => db.activeGuest(user, Date.now() - LOCAL_GUEST_TTL_MS) : undefined,
+  );
   services = createServices({ db, blobs, env, rooms: host });
+  if (local) {
+    const revokeGuest = services.revokeGuest!;
+    services.revokeGuest = async (user) => {
+      await revokeGuest(user);
+      host.disconnectGuest(user);
+    };
+  }
   // (The features' periodic work, the notes held through quiet hours: a timer is the runtime's to keep, never a room's.)
   const ticking = setInterval(() => void services!.tick?.().catch(() => undefined), 60_000);
   ticking.unref?.();
@@ -147,7 +163,7 @@ export async function createOnline(o: { root: string; publicUrl?: string; build?
       try {
         const request = await toRequest(req);
         if (!request) {
-          res.writeHead(413, { 'content-type': 'application/json' }).end('{"error":"Too large."}');
+          res.writeHead(413, { 'content-type': 'application/json', connection: 'close' }).end('{"error":"Too large."}');
           return true;
         }
         const r = (await handleApi(request, ctx(req))) ?? new Response('{"error":"No such route."}', { status: 404 });
@@ -163,6 +179,7 @@ export async function createOnline(o: { root: string; publicUrl?: string; build?
       return true;
     },
     page(url, html) {
+      if (local) return Promise.resolve(html);
       return renderPage(new URL(url, 'http://localhost').pathname, html, { env, db, blobs, services: services!, rooms: host, now: () => Date.now(), random: (n) => new Uint8Array(randomBytes(n)) });
     },
     upgrade(req, socket, head) {
