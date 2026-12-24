@@ -26,7 +26,7 @@ Este documento distingue las capacidades presentes en el código de las propuest
 
 ## 3. Multijugador local · 0.2
 
-El piloto Node reúne invitados, códigos, enlaces y QR, asientos, anfitrión, bots, comercio y reconexión sobre la sala autoritativa existente. El flujo principal y la conexión usan los catálogos de inglés y español. Los resultados pueden mostrarse sin publicar el historial privado de la partida. El piloto pasó la validación automatizada y está disponible por SSH. El cierre de la 0.2 depende de la aceptación gráfica en dos perfiles y del tag estable posterior. La LAN queda condicionada a la validación del proxy y su autorización. [Estado operativo y próxima tarea](../PROGRESS.md) [Guía del piloto](online/local-multiplayer.md) · [Validación 0.2](security/local-multiplayer-validation.md)
+El piloto Node reúne invitados, códigos, enlaces y QR, asientos, anfitrión, bots, comercio y reconexión sobre la sala autoritativa existente. El flujo principal y la conexión usan los catálogos de inglés y español. Los resultados pueden mostrarse sin publicar el historial privado de la partida. El piloto pasó la validación automatizada y la aceptación gráfica en dos perfiles independientes. La entrega local `v0.2.0` se puede usar por túnel SSH. La LAN queda condicionada a la validación del proxy y su autorización. [Cierre y traspaso](../PROGRESS.md) · [Guía del piloto](online/local-multiplayer.md) · [Validación 0.2](security/local-multiplayer-validation.md)
 
 | Área | Capacidad confirmada en el código |
 | --- | --- |
