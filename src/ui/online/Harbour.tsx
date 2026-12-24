@@ -14,8 +14,9 @@ import { sfx } from '../../audio/sfx';
 import type { PlayerColor, PlayerCount, PlayerId } from '../../engine';
 import type { BotDifficulty } from '../../engine/ai';
 import { DIFFICULTY_BLURBS } from '../../engine/ai/profiles';
-import { PRESETS, mixOf } from '../../engine/presets';
-import { QUICK_TALK, type ChatLine, type RoomInfo, type RoomSettings, type SeatInfo, type TimerPreset } from '../../net/protocol';
+import { EXPANSIONS, PRESETS, expansionsOf, mixOf } from '../../engine/presets';
+import { MAP_INFO } from '../../engine/maps';
+import { QUICK_TALK, type ChatLine, type RoomInfo, type RoomSettings, type SeatInfo, type ServerConfig, type TimerPreset } from '../../net/protocol';
 import { fetchConfig } from '../../online/api';
 import { lineText } from '../../online/client';
 import { loadProfile, saveProfile, type Profile } from '../../online/identity';
@@ -27,7 +28,7 @@ import { PLAYER_PALETTE, PRESET_COLORS } from '../../render/board/pieces';
 import { AVATAR_CHOICES, AvatarFace, avatarName } from '../Avatar';
 import { LineIcon, type LineIconName } from '../LineIcons';
 import { Morph } from '../Morph';
-import { QrCard } from './QrCard';
+import { QrCard, RoomQr } from './QrCard';
 import { LinkPill } from './Overlays';
 import { SeatStanding } from './ratings/TierBadge';
 import '../../styles/online.css';
@@ -64,14 +65,15 @@ function Seg<T extends string | number | boolean>({ opts, value, on, label, disa
 
 export default function Harbour() {
   const tr = useT();
-  const [local, setLocal] = useState(false);
+  const [config, setConfig] = useState<ServerConfig | null>(null);
   useEffect(() => {
     let live = true;
     void fetchConfig().then((result) => {
-      if (live && result.ok) setLocal(result.config.localGuestsOnly === true);
+      if (live && result.ok) setConfig(result.config);
     });
     return () => { live = false; };
   }, []);
+  const local = config?.localGuestsOnly === true;
   const code = useOnline((s) => s.code);
   const room = useOnline((s) => s.room);
   const you = useOnline((s) => s.you);
@@ -98,7 +100,7 @@ export default function Harbour() {
   // Subtle lobby cues as friends come aboard or the crew finishes readying up (silent on first render).
   const harbourCue = useRef<{ humans: number; allReady: boolean } | null>(null);
   useEffect(() => {
-    if (!room) {
+    if (!room || projector) {
       harbourCue.current = null;
       return;
     }
@@ -110,7 +112,7 @@ export default function Harbour() {
     if (!prev) return;
     if (allReady && !prev.allReady) sfx.play('bell', { volume: 0.48 });
     else if (humans.length > prev.humans) sfx.play('step', { volume: 0.48 });
-  }, [room]);
+  }, [room, projector]);
   // Leaving a seat others can see asks once: the button says so, and a second press leaves.
   const [leaving, setLeaving] = useState(false);
   useEffect(() => {
@@ -126,7 +128,7 @@ export default function Harbour() {
   const pc = paint(me?.color ?? profile.color);
   const card = (body: React.ReactNode, wide = false) => (
     <motion.section
-      className={`harbour title-card parchment menu-page${wide ? ' wide' : ''}`}
+      className={`harbour title-card parchment menu-page${wide ? ' wide' : ''}${projector && wide ? ' projector-harbour' : ''}`}
       aria-label={tr(projector ? 'Projector mode' : 'Harbour')}
       style={{ ['--pc' as string]: pc }}
       initial={{ opacity: 0, y: 16 }}
@@ -166,7 +168,7 @@ export default function Harbour() {
                 </button>
               ) : (
                 <>
-                  {rejoin && code && (
+                  {!projector && rejoin && code && (
                     <button className="btn gold large" onClick={() => (press(), void session.join(code))}>
                       <LineIcon name="play" size={20} />
                       {tr("Play in this tab")}
@@ -180,6 +182,19 @@ export default function Harbour() {
               )}
             </div>
           </div>,
+        )}
+      </div>
+    );
+  }
+  if (projector) {
+    const waiting = link === 'open' && you && room?.phase === 'harbour' && room.settings.spectators === 'link' && !playing;
+    const opening = playing || (room && room.phase !== 'harbour');
+    return (
+      <div className="title-screen harbour-screen">
+        {waiting ? card(<ProjectorHarbour room={room} publicOrigin={config?.publicOrigin} />, true) : card(
+          <p className="page-note harbour-wait" role="status">
+            {tr(link === 'offline' || link === 'reconnecting' ? 'Waiting for the network…' : opening ? 'Opening the board…' : 'Rowing out to the harbour…')}
+          </p>,
         )}
       </div>
     );
@@ -206,12 +221,12 @@ export default function Harbour() {
       </div>
     );
   }
-  if (projector || !room || !you || !code) {
+  if (!room || !you || !code) {
     return (
       <div className="title-screen harbour-screen">
         {card(
           <p className="page-note harbour-wait" role="status">
-            {tr(link === 'offline' ? 'Waiting for the network…' : projector && room ? 'Waiting for the game…' : 'Rowing out to the harbour…')}
+            {tr(link === 'offline' ? 'Waiting for the network…' : 'Rowing out to the harbour…')}
           </p>,
         )}
       </div>
@@ -230,7 +245,7 @@ export default function Harbour() {
     <div className="title-screen harbour-screen">
       {card(
         <>
-          <Invite code={code} url={url} watchUrl={room.settings.spectators === 'link' ? roomUrl(code, true) : null} projectorLink={hosting && room.settings.spectators === 'link' ? projectorUrl(code) : null} spectators={room.spectators} local={local} onQr={() => setQr({ url, title: 'Point a camera here to come aboard' })} />
+          <Invite code={code} url={url} watchUrl={room.settings.spectators === 'link' ? roomUrl(code, true) : null} projectorLink={hosting && room.settings.spectators === 'link' && config?.publicOrigin ? projectorUrl(code, config.publicOrigin) : null} spectators={room.spectators} local={local} onQr={() => setQr({ url, title: 'Point a camera here to come aboard' })} />
           <div className="harbour-grid">
             <section className="harbour-col" aria-labelledby="harbour-crew">
               <h3 id="harbour-crew" className="harbour-h">
@@ -242,7 +257,7 @@ export default function Harbour() {
               {!me && !watch && open && <ComeAboard profile={profile} onProfile={keep} onClaim={() => claim(open.seat)} />}
               <ul className={`seats${seats.length >= 5 ? ' many' : ''}`} aria-label={tr("Seats")}>
                 {seats.map((s) => (
-                  <SeatCard key={s.seat} seat={s} mine={me?.seat === s.seat} local={local} host={hosting} canClaim={!me && !watch} isHostSeat={room.host === String(s.seat) || (!!s.user && room.host === s.user)} onClaim={() => claim(s.seat)} difficulty={room.settings.botDifficulty} />
+                  <SeatCard key={s.seat} seat={s} isHostSeat={room.host === String(s.seat) || (!!s.user && room.host === s.user)} difficulty={room.settings.botDifficulty} controls={{ mine: me?.seat === s.seat, local, host: hosting, canClaim: !me && !watch, onClaim: () => claim(s.seat) }} />
                 ))}
               </ul>
               {!me && (watch || !open) && <p className="page-note">{tr(watch ? 'You’re watching from the quay.' : 'Every seat is taken: you can watch from the quay.')}</p>}
@@ -276,6 +291,45 @@ export default function Harbour() {
         true,
       )}
       <AnimatePresence>{qr && <QrCard key="qr" url={qr.url} code={code} title={qr.title} onClose={() => setQr(null)} />}</AnimatePresence>
+    </div>
+  );
+}
+
+export function ProjectorHarbour({ room, publicOrigin }: { room: RoomInfo; publicOrigin?: string }) {
+  const tr = useT();
+  const seats = room.seats.slice(0, room.settings.seats);
+  const connected = seats.filter((s) => s.kind === 'human' && s.online).length;
+  const url = publicOrigin ? roomUrl(room.code, false, publicOrigin) : null;
+  return (
+    <div className="projector-lobby">
+      <section className="projector-invite" aria-label={tr('Player invitation')}>
+        <span className="invite-label">{tr('Room code')}</span>
+        <b className="room-code" aria-label={tr.format('roomCodeLabel', { code: room.code.split('').join(' ') })}>
+          {spacedCode(room.code)}
+        </b>
+        {url && (
+          <>
+            <p className="qr-title">{tr('Scan to join as a player')}</p>
+            <RoomQr url={url} />
+            <p className="projector-invite-url">{url}</p>
+          </>
+        )}
+      </section>
+      <div className="projector-lobby-detail">
+        <section className="harbour-col" aria-labelledby="projector-seats">
+          <h3 className="harbour-h" id="projector-seats">{tr('Seats')} <small>{tr.format('connectedPlayers', { count: connected })}</small></h3>
+          <ul className="seats" aria-labelledby="projector-seats">
+            {seats.map((seat) => (
+              <SeatCard key={seat.seat} seat={seat} isHostSeat={room.host === String(seat.seat)} difficulty={room.settings.botDifficulty} />
+            ))}
+          </ul>
+        </section>
+        <section className="harbour-col" aria-labelledby="projector-rules">
+          <h3 className="harbour-h" id="projector-rules">{tr('Rules')}</h3>
+          <VoyageSummary settings={room.settings} projector />
+        </section>
+        <p className="page-note projector-wait" role="status">{tr('Waiting for the host to start…')}</p>
+      </div>
     </div>
   );
 }
@@ -357,19 +411,22 @@ function HarbourBar({ seats, settings, hostName, hosting, playing, watch }: { se
 }
 
 /** The voyage as the host set it, for everyone else: the same things the host's settings show, read-only. */
-function VoyageSummary({ settings: s }: { settings: RoomSettings }) {
+function VoyageSummary({ settings: s, projector = false }: { settings: RoomSettings; projector?: boolean }) {
   const tr = useT();
   const preset = PRESETS.find((p) => p.id === s.preset);
+  const modules = projector ? expansionsOf(s.modules) : [];
+  const moduleNames = EXPANSIONS.filter((e) => modules.includes(e.id)).map((e) => tr.copy(e.name)).join(', ');
   const rows: [string, string][] = [
-    ['Expansions', preset?.name ?? (s.modules.length ? `${s.modules.length} expansions` : 'Base game')],
+    ['Expansions', projector ? moduleNames || 'Base game' : preset?.name ?? (s.modules.length ? `${s.modules.length} expansions` : 'Base game')],
     ['Players', String(s.seats)],
     ['Points to win', String(s.victoryPoints)],
     ['Clock', TIMER_NAMES[s.timer]],
     ['Crew', DIFFICULTIES.find(([d]) => d === s.botDifficulty)?.[1] ?? s.botDifficulty],
     ['Empty seats', s.botsFill ? 'Crew sails them' : 'Stay empty'],
     ['Take-backs', s.takeBacks === false ? 'None' : 'Allowed'],
-    ['Table talk', s.freeChat ? 'Free chat' : 'Quick talk'],
   ];
+  if (projector) rows.splice(1, 0, ['Map', s.map === 'custom' ? 'Custom map' : MAP_INFO[s.map]?.name ?? s.map]);
+  else rows.push(['Table talk', s.freeChat ? 'Free chat' : 'Quick talk']);
   if (s.friendlyRobber) rows.push(['Robber', 'Friendly']);
   if (s.eventDeck) rows.push(['Dice', 'Event deck']);
   return (
@@ -472,8 +529,14 @@ function Invite({ code, url, watchUrl, projectorLink, spectators, local, onQr }:
 }
 
 /** A seat: who's in it (or that it's open), whether they're ready and here, and what the host can do with it. */
-function SeatCard({ seat: s, mine, host, canClaim, isHostSeat, onClaim, difficulty, local }: { seat: SeatInfo; mine: boolean; host: boolean; canClaim: boolean; isHostSeat: boolean; onClaim: () => void; difficulty: BotDifficulty; local: boolean }) {
+function SeatCard({ seat: s, isHostSeat, difficulty, controls }: {
+  seat: SeatInfo;
+  isHostSeat: boolean;
+  difficulty: BotDifficulty;
+  controls?: { mine: boolean; host: boolean; canClaim: boolean; onClaim: () => void; local: boolean };
+}) {
   const tr = useT();
+  const { mine = false, host = false, canClaim = false, onClaim, local = true } = controls ?? {};
   // Removing someone asks once, in the menu: the item says so, and a second press removes them.
   const [armed, setArmed] = useState(false);
   useEffect(() => {
@@ -487,13 +550,18 @@ function SeatCard({ seat: s, mine, host, canClaim, isHostSeat, onClaim, difficul
   const keepFocus = () => card.current?.focus({ preventScroll: true });
   const room = () => session.room;
   const level = s.difficulty ?? difficulty;
+  const levelName = DIFFICULTIES.find(([d]) => d === level)?.[1] ?? level;
   const status =
     s.kind === 'open' ? 'Open'
-    : s.kind === 'bot' ? `Crew · ${DIFFICULTIES.find(([d]) => d === level)?.[1] ?? level}`
+    : s.kind === 'bot' ? `Crew · ${levelName}`
     : s.online === false ? 'Away from the harbour'
     : isHostSeat ? 'Hosting'
     : s.ready ? 'Ready'
     : 'Not ready yet';
+  const publicStatus = controls ? '' : s.kind === 'human' ? [
+    s.online === undefined ? '' : tr(s.online ? 'Connected' : 'Not connected'),
+    isHostSeat || s.ready === undefined ? '' : tr(s.ready ? 'Ready' : 'Not ready'),
+  ].filter(Boolean).join(' · ') : s.kind === 'bot' ? tr.format('projectorBot', { difficulty: tr.copy(levelName) }) : '';
   const ready = s.ready || (isHostSeat && s.kind === 'human');
   // (The host's ways with a seat, in one menu: a person's, and the profile, block and report
   // SeatMenu keeps, opened from here by its own button, which stays out of sight.)
@@ -515,21 +583,23 @@ function SeatCard({ seat: s, mine, host, canClaim, isHostSeat, onClaim, difficul
     <li ref={card} tabIndex={-1} className={`seat-card ${s.kind}${mine ? ' mine' : ''}${ready ? ' ready' : ''}`} style={{ ['--pc' as string]: s.kind === 'open' ? 'transparent' : paint(s.color) }}>
       <span className="seat-face">
         {s.kind === 'open' ? <span className="face open-face" aria-hidden /> : <AvatarFace code={s.avatar ?? -1} name={s.name} color={(PLAYER_PALETTE[s.color as PlayerColor] ? s.color : 'red') as PlayerColor} />}
-        {s.kind === 'human' && <i className={`presence ${s.online === false ? 'off' : 'on'}`} aria-label={tr(s.online === false ? 'Not connected' : 'Connected')} />}
+        {s.kind === 'human' && (controls || s.online !== undefined) && <i className={`presence ${s.online === false ? 'off' : 'on'}`} aria-label={tr(s.online === false ? 'Not connected' : 'Connected')} />}
       </span>
       <span className="seat-text">
         <b>
-          <span className="seat-name">{s.kind === 'open' ? tr('Open seat') : s.name}</span>
+          <span className="seat-name" title={controls ? undefined : s.name || undefined}>{s.kind === 'open' ? tr('Open seat') : s.name}</span>
           {mine && <span className="you-tag">{tr("you")}</span>}
           {isHostSeat && <span className="host-tag">{tr("host")}</span>}
         </b>
-        <small>
-          {ready && s.kind === 'human' && s.online !== false && <LineIcon name="check" size={14} />}
-          <Morph>{tr.copy(status)}</Morph>
-        </small>
-        {s.kind === 'human' && <SeatStanding tier={s.tier} rating={s.rating} reliability={s.reliability} />}
+        {(controls || publicStatus) && (
+          <small>
+            {ready && s.kind === 'human' && s.online !== false && (controls || !isHostSeat) && <LineIcon name="check" size={14} />}
+            <Morph>{controls ? tr.copy(status) : publicStatus}</Morph>
+          </small>
+        )}
+        {controls && s.kind === 'human' && <SeatStanding tier={s.tier} rating={s.rating} reliability={s.reliability} />}
       </span>
-      <span className="seat-actions">
+      {controls && <span className="seat-actions">
         {s.kind === 'open' && canClaim && (
           <button className="btn ghost small" onClick={onClaim}>
             {tr("Take seat")}
@@ -549,7 +619,7 @@ function SeatCard({ seat: s, mine, host, canClaim, isHostSeat, onClaim, difficul
             </Suspense>
           </span>
         )}
-      </span>
+      </span>}
     </li>
   );
 }

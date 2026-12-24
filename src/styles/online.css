@@ -967,6 +967,106 @@
   box-shadow: 0 0 0 1px var(--line-soft);
 }
 
+/* The projector keeps the invitation visible beside the live seats and rules. */
+.harbour.wide.projector-harbour {
+  width: min(1280px, calc(100vw - 32px));
+}
+
+.projector-lobby {
+  display: grid;
+  gap: clamp(16px, 3vw, 36px);
+  align-items: start;
+  text-align: start;
+}
+
+.projector-invite {
+  display: grid;
+  justify-items: center;
+  gap: var(--sp-3);
+  padding: clamp(16px, 2vw, 28px);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: rgb(var(--wash) / 0.06);
+  text-align: center;
+}
+
+.projector-invite .room-code {
+  font-size: clamp(32px, 4.2vw, 68px);
+  letter-spacing: 0.09em;
+  white-space: nowrap;
+}
+
+.projector-invite .qr {
+  width: min(100%, 330px, 42vmin);
+}
+
+.projector-invite-url {
+  margin: 0;
+  color: var(--ink-soft);
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+.projector-lobby-detail {
+  display: grid;
+  gap: var(--sp-4);
+  min-width: 0;
+}
+
+.projector-lobby .harbour-h {
+  flex-wrap: wrap;
+  font-size: clamp(18px, 1.5vw, 25px);
+}
+
+.projector-lobby .seat-card {
+  grid-template-columns: 44px minmax(0, 1fr);
+  grid-template-areas: none;
+}
+
+.projector-lobby .seat-face,
+.projector-lobby .seat-text {
+  grid-area: auto;
+}
+
+.projector-lobby .seat-face {
+  width: 44px;
+  height: 44px;
+}
+
+.projector-lobby .seat-text b {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: clamp(17px, 1.45vw, 24px);
+}
+
+.projector-lobby .seat-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.projector-lobby .host-tag {
+  flex: none;
+  margin-left: 0;
+}
+
+.projector-wait {
+  margin: 0;
+  text-align: start;
+}
+
+@media (min-width: 760px) {
+  .projector-lobby {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 5fr);
+  }
+}
+
+@media (min-width: 1020px) {
+  .projector-lobby .seats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 /* -------------------------------------------------------------- at the table */
 
 .online-hud {

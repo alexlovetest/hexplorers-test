@@ -810,6 +810,8 @@ export class Room {
 
   private projectorRoom(room: RoomInfo): RoomInfo {
     const { code, phase, createdAt, spectators } = room;
+    const inHarbour = phase === 'harbour';
+    const host = inHarbour ? room.seats.find((s) => s.kind === 'human' && s.user === room.host) : undefined;
     const { seats, preset, modules, map, layout, numberPlacement, victoryPoints, friendlyRobber, eventDeck, knobs, timer, botsFill, botDifficulty, takeBacks } = room.settings;
     const settings: RoomSettings = { seats, preset, modules, map, layout, numberPlacement, victoryPoints, friendlyRobber, eventDeck, knobs, timer, botsFill, botDifficulty, takeBacks, spectators: room.settings.spectators, freeChat: false, rated: false };
     const result = room.results;
@@ -824,8 +826,10 @@ export class Room {
       awards: result.awards,
     } : undefined;
     return {
-      code, phase, createdAt, spectators, settings, host: '', results,
-      seats: room.seats.map(({ seat, kind, name, color, avatar, online, away, conceded }) => ({ seat, kind, name, color, avatar, online, away, conceded })),
+      code, phase, createdAt, spectators, settings, host: host ? String(host.seat) : '', results,
+      seats: room.seats.map(({ seat, kind, name, color, avatar, online, away, conceded, ready, difficulty }) => ({
+        seat, kind, name, color, avatar, online, away, conceded, ...(inHarbour && { ready, difficulty }),
+      })),
     };
   }
 

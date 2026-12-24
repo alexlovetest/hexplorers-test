@@ -51,6 +51,10 @@ async function turnstileOk(env: ServerEnv, token: string | undefined, ip: string
 
 const config: Handler = async (_req, _p, ctx) => {
   const c: ServerConfig = { ...(ctx.env.LOCAL_GUESTS_ONLY ? {} : featureConfig(ctx.env)), proto: PROTO, build: ctx.env.BUILD || BUILD, features: features(ctx.env) };
+  if (URL.canParse(ctx.env.PUBLIC_URL)) {
+    const site = new URL(ctx.env.PUBLIC_URL);
+    if (site.protocol === 'http:' || site.protocol === 'https:') c.publicOrigin = site.origin;
+  }
   if (ctx.env.LOCAL_GUESTS_ONLY) c.localGuestsOnly = true;
   if (!ctx.env.LOCAL_GUESTS_ONLY && ctx.env.VAPID_PUBLIC_KEY) c.vapidPublicKey = ctx.env.VAPID_PUBLIC_KEY;
   if (c.features.turnstile) c.turnstileSiteKey = ctx.env.TURNSTILE_SITE_KEY;

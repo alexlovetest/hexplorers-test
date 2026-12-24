@@ -167,7 +167,7 @@ export interface RoomInfo {
   phase: RoomPhase;
   settings: RoomSettings;
   seats: SeatInfo[];
-  /** The seat (or, before taking one, the public id) of the room's host. */
+  /** The host's id. The projector harbour receives only the host's seat number as text, or an empty string. */
   host: string;
   spectators: number;
   createdAt: number;
@@ -341,6 +341,8 @@ export interface ServerConfig {
   proto: number;
   build: string;
   features: FeatureFlags;
+  /** Canonical HTTP(S) origin for public invitations. */
+  publicOrigin?: string;
   localGuestsOnly?: boolean;
   vapidPublicKey?: string;
   turnstileSiteKey?: string;

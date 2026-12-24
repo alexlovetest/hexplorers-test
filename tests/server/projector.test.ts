@@ -7,6 +7,59 @@ const welcome = (messages: ServerMsg[]) => messages.find((m) => m.t === 'welcome
 const snap = (messages: ServerMsg[]) => messages.find((m) => m.t === 'snap');
 
 describe('projector room access', () => {
+  it('broadcasts the public waiting room as seats, readiness, rules and the host change', async () => {
+    const world = await new World().init();
+    const host = await world.guest('Nora');
+    const player = await world.guest('Leo');
+    const screen = await world.guest('Projector');
+    const code = await world.createRoom(host.token, { settings: { seats: 4 } });
+    const harbour = await world.connect(code, { token: host.token });
+    const projector = await world.connect(code, { token: screen.token, watch: 'projector' });
+    const lastRoom = () => projector.inbox.findLast((m) => m.t === 'room')?.room;
+    expect(welcome(projector.inbox)?.room.host).toBe('');
+
+    await world.send(code, harbour, { t: 'claim', seat: 0, color: 'red', avatar: 4 });
+    let joiner = await world.connect(code, { token: player.token });
+    await world.send(code, joiner, { t: 'claim', seat: 1, color: 'blue', avatar: 6 });
+    await world.send(code, harbour, { t: 'seatBot', seat: 2, difficulty: 'hard' });
+    expect(lastRoom()).toMatchObject({
+      host: '0',
+      seats: [
+        { seat: 0, kind: 'human', name: 'Nora', color: 'red', avatar: 4, online: true },
+        { seat: 1, kind: 'human', name: 'Leo', color: 'blue', avatar: 6, online: true, ready: false },
+        { seat: 2, kind: 'bot', difficulty: 'hard' },
+        { seat: 3, kind: 'open' },
+      ],
+    });
+    await world.send(code, harbour, { t: 'settings', settings: { victoryPoints: 12, timer: 'brisk' } });
+    expect(lastRoom()?.settings).toMatchObject({ victoryPoints: 12, timer: 'brisk' });
+    await world.send(code, joiner, { t: 'ready', on: true });
+    expect(lastRoom()?.seats[1]?.ready).toBe(true);
+    joiner.close(1001);
+    await world.settle(code);
+    expect(lastRoom()?.seats[1]).toMatchObject({ online: false, ready: true });
+    joiner = await world.connect(code, { token: player.token });
+    expect(lastRoom()?.seats[1]).toMatchObject({ online: true, ready: true });
+
+    await world.send(code, harbour, { t: 'handoff' });
+    const handoff = harbour.inbox.findLast((m) => m.t === 'handoff')?.token;
+    expect(handoff).toBeTruthy();
+    await world.send(code, harbour, { t: 'transfer', seat: 1 });
+    expect(lastRoom()?.host).toBe('1');
+    const spectator = await world.connect(code, { token: (await world.guest('Spectator')).token, watch: true });
+    expect(welcome(spectator.inbox)?.room.host).toBe(player.user);
+    const publicFrames = projector.raw.join('\n');
+    for (const secret of [host.user, player.user, screen.user, host.token, player.token, screen.token, handoff!]) {
+      expect(publicFrames).not.toContain(secret);
+    }
+    expect(publicFrames).not.toMatch(/"(?:handle|token|tier|rating|reliability|customMapId|commit)"/);
+
+    await world.send(code, joiner, { t: 'start', force: true });
+    expect(lastRoom()).toMatchObject({ phase: 'playing', host: '' });
+    expect(lastRoom()?.seats[1]?.ready).toBeUndefined();
+    expect(snap(projector.inbox)).toBeDefined();
+  });
+
   it('cannot take a seat, send room actions or switch mode, even with the host credential', async () => {
     const world = await new World().init();
     const host = await world.guest('Host');

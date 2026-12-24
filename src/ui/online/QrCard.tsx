@@ -8,7 +8,7 @@ import { motion } from 'motion/react';
 import { encodeQr, qrPath } from '../../online/qr';
 import { spacedCode } from '../../online/links';
 
-export function QrCard({ url, code, title, onClose }: { url: string; code: string; title: string; onClose: () => void }) {
+export function RoomQr({ url }: { url: string }) {
   const tr = useT();
   const qr = useMemo(() => {
     try {
@@ -17,6 +17,18 @@ export function QrCard({ url, code, title, onClose }: { url: string; code: strin
       return null;
     }
   }, [url]);
+  if (!qr) return <p className="page-note">{tr("This link is too long for a code: copy it instead.")}</p>;
+  const side = qr.size + 8;
+  return (
+    <svg className="qr" viewBox={`0 0 ${side} ${side}`} shapeRendering="crispEdges" role="img" aria-label={tr("QR code for the room’s link")}>
+      <rect width={side} height={side} fill="#fffaf0" />
+      <path d={qrPath(qr)} fill="#2b2118" />
+    </svg>
+  );
+}
+
+export function QrCard({ url, code, title, onClose }: { url: string; code: string; title: string; onClose: () => void }) {
+  const tr = useT();
   const card = useRef<HTMLDivElement>(null);
   const close = useRef<HTMLButtonElement>(null);
   useEffect(() => {
@@ -45,7 +57,6 @@ export function QrCard({ url, code, title, onClose }: { url: string; code: strin
       was?.focus?.({ preventScroll: true });
     };
   }, [onClose]);
-  const side = qr ? qr.size + 8 : 0;
   return (
     <motion.div className="qr-veil" onClick={onClose} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.15 } }}>
       <motion.div
@@ -60,14 +71,7 @@ export function QrCard({ url, code, title, onClose }: { url: string; code: strin
         exit={{ opacity: 0, scale: 0.96, transition: { duration: 0.15 } }}
       >
         <p className="qr-title">{tr.copy(title)}</p>
-        {qr ? (
-          <svg className="qr" viewBox={`0 0 ${side} ${side}`} shapeRendering="crispEdges" role="img" aria-label={tr("QR code for the room’s link")}>
-            <rect width={side} height={side} fill="#fffaf0" />
-            <path d={qrPath(qr)} fill="#2b2118" />
-          </svg>
-        ) : (
-          <p className="page-note">{tr("This link is too long for a code: copy it instead.")}</p>
-        )}
+        <RoomQr url={url} />
         <b className="room-code" aria-label={tr.format('roomCodeLabel', { code: code.split('').join(' ') })}>
           {spacedCode(code)}
         </b>

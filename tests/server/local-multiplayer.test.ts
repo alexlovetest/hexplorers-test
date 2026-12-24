@@ -135,9 +135,11 @@ describe('Node local guest pilot', () => {
     await withPilot(async ({ origin, request, guest, board }) => {
       const host = await guest('Nora');
       const display = await guest('Projector');
+      const { publicOrigin } = await (await request('config')).json();
+      expect(publicOrigin).toBe(origin);
       const res = await request('rooms', { method: 'POST', headers: auth(host.token), body: JSON.stringify({ settings: { seats: 3 } }) });
       const { code } = await res.json();
-      const link = new URL(projectorUrl(code, origin));
+      const link = new URL(projectorUrl(code, publicOrigin));
       link.hash = '#seat=ignored-handoff';
       expect(linkFrom(link)).toEqual({ code, watch: true, projector: true });
       const status = await request(`rooms/${code}`, { method: 'HEAD' });
@@ -152,7 +154,8 @@ describe('Node local guest pilot', () => {
       const sameIdentity = await board(code, host.token, 'projector');
       await wait(() => sameIdentity.last('welcome')?.you).toEqual({ seat: null, user: '', host: false, watch: true });
       const projector = await board(code, display.token, 'projector');
-      await wait(() => projector.last('welcome')?.room.phase).toBe('harbour');
+      await wait(() => projector.last('welcome')?.room).toMatchObject({ phase: 'harbour', host: '0' });
+      expect(new URL(roomUrl(code, false, publicOrigin)).pathname).toBe(`/r/${code}`);
       player.send({ t: 'start' });
       await wait(() => projector.view).toBeDefined();
       await wait(() => sameIdentity.view).toEqual(projector.view);
