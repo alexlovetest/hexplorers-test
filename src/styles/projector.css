@@ -1,0 +1,33 @@
+.projector-controls {
+  flex-wrap: wrap;
+  justify-content: center;
+  transition: opacity 180ms ease;
+}
+
+/* Keep the toolbar's space in the fit so the board stays put as the buttons come and go. */
+.projector-controls[data-idle]:not(:has(:focus-visible)) {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.projector-camera {
+  flex: 1 0 100%;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 2px;
+}
+
+.projector-camera .view-toggle {
+  min-height: 34px;
+}
+
+.projector .cdock-float .projector-controls {
+  width: min(var(--actions-w), 48vw);
+}
+
+.projector .projector-controls .icon-btn {
+  width: 34px;
+  height: 34px;
+}

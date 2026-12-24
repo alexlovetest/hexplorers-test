@@ -30,6 +30,7 @@ import { LineIcon, type LineIconName } from '../LineIcons';
 import { Morph } from '../Morph';
 import { QrCard, RoomQr } from './QrCard';
 import { LinkPill } from './Overlays';
+import { ProjectorControls } from '../ProjectorControls';
 import { SeatStanding } from './ratings/TierBadge';
 import '../../styles/online.css';
 
@@ -128,7 +129,7 @@ export default function Harbour() {
   const pc = paint(me?.color ?? profile.color);
   const card = (body: React.ReactNode, wide = false) => (
     <motion.section
-      className={`harbour title-card parchment menu-page${wide ? ' wide' : ''}${projector && wide ? ' projector-harbour' : ''}`}
+      className={`harbour title-card parchment menu-page${wide ? ' wide' : ''}${projector ? ' projector-harbour' : ''}`}
       aria-label={tr(projector ? 'Projector mode' : 'Harbour')}
       style={{ ['--pc' as string]: pc }}
       initial={{ opacity: 0, y: 16 }}
@@ -149,6 +150,7 @@ export default function Harbour() {
           {room && !projector && <small className="harbour-whose">{hostLine(room, host, tr)}</small>}
         </h2>
         <LinkPill inline />
+        {projector && <ProjectorControls />}
       </div>
       {body}
     </motion.section>

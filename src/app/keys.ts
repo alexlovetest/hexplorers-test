@@ -16,9 +16,11 @@ import { explain, extraBuildReason, whyNot, type ActionKey } from '../ui/why';
 import { closeBack } from '../ui/ModalFrame';
 import { setMuted, isMuted } from '../audio/mute';
 import { shortcutKey } from './shortcutKey';
-import { actionOf } from '../game/bindings';
+import { actionOf, type BindAction } from '../game/bindings';
 
 const MANDATORY: string[] = ['discard', 'steal', 'gameover'];
+const PRESENTATION_ACTIONS = new Set<BindAction>(['flat', 'home', 'panLeft', 'panRight', 'panUp', 'panDown', 'zoomIn', 'zoomOut']);
+const PRESENTATION_KEYS = new Set(['arrowleft', 'arrowright', 'arrowup', 'arrowdown', '0']);
 
 export function installShortcuts(): () => void {
   // A button pressed with the pointer lets go of the focus (a click's detail is 0 only for the keyboard),
@@ -37,7 +39,7 @@ export function installShortcuts(): () => void {
     // (What the key is bound to: the player's own keys, else the usual ones.)
     const act = actionOf(e.code, store.settings.keys);
     if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && key === 'z') {
-      if (store.modal) return;
+      if (store.modal || store.online?.projector) return;
       e.preventDefault();
       undoLast();
       return;
@@ -84,6 +86,7 @@ export function installShortcuts(): () => void {
       return;
     }
     if (store.modal) return;
+    if (store.online?.projector && !(act && PRESENTATION_ACTIONS.has(act)) && !PRESENTATION_KEYS.has(key)) return;
     // A refused shortcut says why (the buttons do the same).
     const tell = (ok: boolean | undefined, k: ActionKey) => ok || explain(whyNot(k));
     switch (act) {

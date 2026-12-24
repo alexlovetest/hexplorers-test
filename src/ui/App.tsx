@@ -4,7 +4,7 @@ import { AnimatePresence, motion, useIsPresent, useReducedMotionConfig } from 'm
 import { SPRING_MORPH, SPRING_PANEL } from './motion';
 import { showError, useUI } from '../game/store';
 import { session, type NewGameConfig } from '../app/session';
-import { ActionBar, Banners, ErrorBar, HandArea, HintBar, PausedPill, PlayerPanels, ResetViewButton, TopRight } from './Hud';
+import { ActionBar, Banners, ErrorBar, HandArea, HintBar, PausedPill, PlayerPanels, ProjectorBoardControls, ResetViewButton, TopRight } from './Hud';
 import { CompactActions, CompactBar, CompactStatus, HandChips, PlaceConfirm, PlayerChips } from './Compact';
 import { isTouch, useCompact } from './useCompact';
 import { FlatBoard, ViewToggle } from './FlatBoard';
@@ -13,6 +13,7 @@ import { FlightLayer } from './Flights';
 import { IncomingOffer, Modals, OutgoingOffer, ResultsReturn, preloadDialogs } from './Modals';
 import { warmCards, warmIcons } from './artWarm';
 import { TurnAura } from './TurnAura';
+import { ProjectorScreen } from './ProjectorControls';
 import { IslandText, TileTooltip } from './Tooltip';
 import { HintTip } from './HintTip';
 import { ModuleControls } from './ModuleControls';
@@ -191,6 +192,7 @@ export function App() {
   }, [screen]);
   return (
     <>
+      {projector && <ProjectorScreen />}
       {/* Every control's hover hint, on any screen. */}
       <HintTip />
       {/* (The loading screen, and the motion and contrast settings, are the shell's: see main.tsx.)
@@ -285,7 +287,7 @@ export function App() {
         <main className={`ui-layer compact${projector ? ' projector' : ''}`} inert={modalOpen} data-held={hudHeld || undefined}>
           <TurnAura />
           <ErrorBoundary name="players"><PlayerChips /></ErrorBoundary>
-          <ErrorBoundary name="bar"><CompactBar /></ErrorBoundary>
+          {!projector && <ErrorBoundary name="bar"><CompactBar /></ErrorBoundary>}
           <ErrorBoundary name="hint">
             <CompactStatus>
               {/* (Sea Glass: the prompt and the roll in one bar, as on the full screen; otherwise the roll stands by the dock.) */}
@@ -315,9 +317,13 @@ export function App() {
               {!projector && <ErrorBoundary name="almanac"><AlmanacChip compact /></ErrorBoundary>}
             </div>
             <div className="cdock-float right" data-hud-obstacle="float-r">
-              <CompactReset />
-              <ErrorBoundary name="ledger-button"><LedgerButton /></ErrorBoundary>
-              <ViewToggle />
+              {projector ? <ProjectorBoardControls /> : (
+                <>
+                  <CompactReset />
+                  <ErrorBoundary name="ledger-button"><LedgerButton /></ErrorBoundary>
+                  <ViewToggle />
+                </>
+              )}
             </div>
             <ErrorBoundary name="ledger"><LedgerSheet /></ErrorBoundary>
             {!projector && (

@@ -25,10 +25,10 @@ import { homePose, type CameraPose } from '../render/core/cameraRig';
 import { titleView } from '../render/World';
 import { current as currentFit, fitNow, hold, onFit, type Fit } from './mapFit';
 import { FIT_CAM, between, clampCam, panBy, sameCam, zoomAbout, type FlatCam } from './flatZoom';
+import { preferenceKey } from './presentationStorage';
 
 type ViewMode = '3d' | '2d';
 
-const KEY = 'exploratory.view';
 /** The flat view's lens (degrees): narrow enough that the island draws as a map. */
 const FLAT_FOV = 4;
 /** The flight overhead and back (s); the map's fade in and back out (ms, as in ui.css). */
@@ -52,7 +52,7 @@ let run = 0;
 
 export function rememberedView(): ViewMode {
   try {
-    return localStorage.getItem(KEY) === '2d' ? '2d' : '3d';
+    return localStorage.getItem(preferenceKey('view')) === '2d' ? '2d' : '3d';
   } catch {
     return '3d';
   }
@@ -60,7 +60,7 @@ export function rememberedView(): ViewMode {
 
 function remember(m: ViewMode) {
   try {
-    localStorage.setItem(KEY, m);
+    localStorage.setItem(preferenceKey('view'), m);
   } catch {
     /* storage unavailable */
   }

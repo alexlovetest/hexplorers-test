@@ -82,12 +82,15 @@ describe('public projector HUD', () => {
     expect(supply).toContain(`${view.players[0].name} construyó un barco`);
     expect(supply).not.toContain('with-income');
     expect(supply).not.toContain('chat-btn');
+    expect(supply).toContain('aria-label="Pantalla completa"');
+    expect(supply).toContain('aria-label="Girar a la izquierda"');
 
     useUI.getState().set({ online: { ...projector, projector: false } });
     const watcher = renderToStaticMarkup(createElement(TopRight));
     expect(watcher).toContain('uncounted');
     expect(watcher).toContain('chat-btn');
     expect(watcher).not.toContain('Últimos acontecimientos');
+    expect(watcher).not.toContain('aria-label="Pantalla completa"');
   });
 
   it('shows the authorized snapshot roll in an already-running room', () => {

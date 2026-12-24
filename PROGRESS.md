@@ -30,4 +30,11 @@
 
 - `/p/CODE` muestra una sala de espera bilingüe con código ampliado, QR de jugador, asientos y reglas. El enlace `/r/CODE` del QR y el enlace `/p/CODE` que copia el anfitrión usan el origen público configurado por el servidor.
 - La bienvenida y las actualizaciones WebSocket entregan el asiento del anfitrión, la preparación y la dificultad de los bots como datos públicos de la sala de espera. Los asientos se actualizan con la conexión de cada persona y el inicio de la partida abre el tablero automáticamente. [Pruebas de sala](tests/server/projector.test.ts) · [Pruebas de interfaz](tests/projectorHarbour.test.ts)
-- Pasaron 48 pruebas dirigidas, incluidos los WebSocket reales del piloto, ambos chequeos de tipos y la compilación. Queda pendiente la aceptación visual en pantalla grande, el escaneo del QR desde un dispositivo con acceso al origen configurado y la revisión de la transición al tablero en el navegador. [Ciclo local](docs/local-solo.md#preparar-y-arrancar)
+- Pasaron 48 pruebas dirigidas, incluidos los WebSocket reales del piloto, ambos chequeos de tipos y la compilación. El usuario validó la presentación visual de la sala de espera. Queda pendiente escanear el QR desde un dispositivo con acceso al origen configurado. [Ciclo local](docs/local-solo.md#preparar-y-arrancar)
+
+## Cuarta etapa de la 0.3
+
+- La sala de espera y el tablero tienen controles de presentación con pantalla completa. La pantalla completa se aplica al documento para conservarla al pasar al tablero. La barra reserva su espacio y se oculta tras cuatro segundos de inactividad. Vuelve con el puntero, el tacto o el teclado.
+- El perfil local del proyector conserva la vista 2D/3D, el idioma, la calidad, el sonido y la escala de 100 %, 125 % o 150 %. En ventanas pequeñas se limita la escala efectiva al espacio disponible. Se reutilizan los gestos y los controles de centrado, zoom y giro de la cámara.
+- El proyector solicita Screen Wake Lock mientras su pantalla está visible y vuelve a solicitarlo al regresar a la pestaña. Cuando el navegador lo rechaza o carece de la API, la proyección sigue disponible y el sistema conserva su política de suspensión.
+- Pasaron 50 pruebas dirigidas, ambos chequeos de tipos y la compilación. Queda pendiente la aceptación visual con pantalla completa desde la sala, la transición al tablero y las tres escalas en el equipo de proyección. [Pruebas de presentación](tests/projectorPresentation.test.ts)

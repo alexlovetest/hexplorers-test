@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { spanishCopy, type CopyKey } from './copy';
 import { english, spanish, type MessageKey } from './messages';
+import { preferenceKey } from '../app/presentationStorage';
 
 export const LANGUAGES = ['en', 'es'] as const;
 export type Language = (typeof LANGUAGES)[number];
@@ -20,9 +21,10 @@ export function detectLanguage(preferences: readonly string[]): Language {
 export function initialLanguage(
   preferences = typeof navigator === 'undefined' ? [] : [...(navigator.languages ?? []), navigator.language ?? ''],
   storage?: Pick<Storage, 'getItem'>,
+  key = LANGUAGE_STORAGE_KEY,
 ): Language {
   try {
-    const saved = (storage ?? globalThis.localStorage)?.getItem(LANGUAGE_STORAGE_KEY);
+    const saved = (storage ?? globalThis.localStorage)?.getItem(key);
     if (isLanguage(saved)) return saved;
   } catch {
     // A blocked or unavailable store doesn't prevent language selection.
@@ -39,11 +41,23 @@ updateDocumentLanguage(initial);
 
 export const useLanguage = create<{ language: Language }>(() => ({ language: initial }));
 
-export function setLanguage(language: Language) {
+function showLanguage(language: Language) {
   updateDocumentLanguage(language);
   if (useLanguage.getState().language !== language) useLanguage.setState({ language });
+}
+
+const languages: { player?: Language; projector?: Language } = {};
+
+export function switchPresentationLanguage(projector: boolean) {
+  const current = useLanguage.getState().language;
+  languages[projector ? 'player' : 'projector'] = current;
+  showLanguage(languages[projector ? 'projector' : 'player'] ?? initialLanguage([current], undefined, preferenceKey('language')));
+}
+
+export function setLanguage(language: Language) {
+  showLanguage(language);
   try {
-    globalThis.localStorage?.setItem(LANGUAGE_STORAGE_KEY, language);
+    globalThis.localStorage?.setItem(preferenceKey('language'), language);
   } catch {
     // The in-memory choice applies even when persistence is blocked.
   }

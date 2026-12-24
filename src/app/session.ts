@@ -13,7 +13,7 @@ import { LocalHost, type GameHost, type SeatConfig } from '../game/host';
 import type { RoomClient } from '../online/client';
 import type { RemoteHost } from '../online/remoteHost';
 import type { Presenter } from '../game/presenter';
-import { BOT_PACE, INTRO_RUSH, animSpeed, animatorSpeed, showError, useUI, type Settings } from '../game/store';
+import { BOT_PACE, INTRO_RUSH, animSpeed, animatorSpeed, showError, switchPresentationSettings, useUI, type Settings } from '../game/store';
 import { SaveUnusable, clearSave, loadLastGame, ownsSave, watchSave, writeLastGame, writeSave, type SavedGame } from '../game/save';
 import { addEvents, emptyStats, type GameStats } from '../game/stats';
 import type { BoardInput, HoverInfo } from './input';
@@ -22,8 +22,11 @@ import { avatarOf, pickCrew } from '../game/names';
 import { PRESET_COLORS, colorsClash } from '../render/board/pieces';
 import { sfx } from '../audio/sfx';
 import type { Quality } from '../render/core/stage';
-import { rememberQuality } from './deviceQuality';
-import { reducedMotion } from './display';
+import { deviceQuality, rememberedFloor, rememberedQuality, rememberQuality } from './deviceQuality';
+import { applyDisplaySettings, reducedMotion } from './display';
+import { isProjectorProfile } from './presentationStorage';
+import { switchPresentationLanguage } from '../i18n';
+import { applyVolume } from '../audio/mute';
 import { BUILD } from '../net/build';
 
 export interface NewGameConfig {
@@ -187,6 +190,28 @@ class Session {
   reclaimSave: () => void = () => {};
   private unsubOffers: (() => void) | null = null;
   private saveTimer: ReturnType<typeof setTimeout> | null = null;
+
+  switchPresentation(projector: boolean) {
+    if (!switchPresentationSettings(projector)) return;
+    switchPresentationLanguage(projector);
+    const world = this.world;
+    if (!world) return;
+    const { settings, qualityProgress, set } = useUI.getState();
+    this.qualityUndo = null;
+    if (qualityProgress?.undo) set({ qualityProgress: { ...qualityProgress, undo: false } });
+    applyDisplaySettings(settings);
+    applyVolume();
+    world.setTimeMode(settings.timeOfDay, true);
+    world.weather.setMode(settings.weather, world.time.night.value, true);
+    world.stage.setMotionBlur(settings.motionBlur && !reducedMotion());
+    world.stage.setBlur(settings.blur);
+    world.stage.setFloorScale(settings.quality === 'auto' ? rememberedFloor() ?? 1 : 1);
+    if (settings.quality !== 'auto') void this.applyQuality(settings.quality);
+    else void (async () => {
+      const q = rememberedQuality() ?? (await deviceQuality());
+      if (isProjectorProfile() === projector && useUI.getState().settings.quality === 'auto') void this.applyQuality(q);
+    })();
+  }
 
   async initWorld(canvas: HTMLCanvasElement, quality: Quality, step?: (label: string, progress: number) => Promise<void>) {
     if (this.world) return this.world;
@@ -682,8 +707,9 @@ class Session {
    */
   async join(code: string, o: { watch?: boolean; projector?: boolean; seat?: string } = {}) {
     const [{ RoomClient }, { showRoomInUrl }] = await Promise.all([import('../online/client'), import('../online/links')]);
-    this.leaveRoom();
+    this.leaveRoom(true);
     const projector = !!o.projector;
+    this.switchPresentation(projector);
     const watch = projector || !!o.watch;
     const link = { code, watch, projector };
     let myRoomSeat: PlayerId | null = null;
@@ -741,7 +767,7 @@ class Session {
           void (async () => {
             const { useOnline } = await import('../online/store');
             const rejoin = useOnline.getState().rejoin;
-            await this.quitToTitle();
+            await this.quitToTitle(projector);
             useOnline.getState().set({ code, watch, closedWhy: why, rejoin });
             useUI.getState().set({ screen: 'harbour', online: { ...link, freeChat: false } });
             if (projector) showRoomInUrl(link);
@@ -812,7 +838,7 @@ class Session {
   }
 
   /** Leave the room this tab is in (the room hears it): back to no room, and the address to the start. */
-  leaveRoom() {
+  leaveRoom(keepPresentation = false) {
     const room = this.room;
     this.room = null;
     room?.leave();
@@ -820,6 +846,7 @@ class Session {
     // opening on a table that's gone.)
     if (room && this.host && useUI.getState().screen !== 'game') this.end();
     if (useUI.getState().online || useUI.getState().screen === 'harbour') useUI.getState().set({ online: null, ...(useUI.getState().screen === 'harbour' && { screen: 'title' }) });
+    if (!keepPresentation) this.switchPresentation(false);
     if (room) void import('../online/links').then((m) => { if (!this.room) m.showRoomInUrl(null); });
   }
 
@@ -828,7 +855,7 @@ class Session {
    * your seat goes to the crew), the HUD goes, the island sinks back into the sea
    * (World.outroSequence), and then the menu returns.
    */
-  async quitToTitle() {
+  async quitToTitle(keepPresentation = false) {
     if (this.leaving) return;
     this.leaving = true;
     const world = this.world;
@@ -837,7 +864,7 @@ class Session {
     this.view = null;
     this.replaying = null;
     this.end();
-    this.leaveRoom();
+    this.leaveRoom(keepPresentation);
     sfx.stopMusic(1.4);
     sfx.setAmbienceLand(false);
     sfx.setFastMode(1, false);

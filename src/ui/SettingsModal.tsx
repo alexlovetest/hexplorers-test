@@ -16,11 +16,13 @@ import { sfx } from '../audio/sfx';
 import { applyDisplaySettings, effectiveScale, reducedMotion } from '../app/display';
 import { deviceQuality, rememberedQuality } from '../app/deviceQuality';
 import type { Quality } from '../render/core/stage';
+import { isProjectorProfile, PROJECTOR_SCALES } from '../app/presentationStorage';
 
 type SettingsTab = 'look' | 'play' | 'controls' | 'sound' | 'access';
 
 /** The settings tab last open (kept while the page is). */
 let lastSettingsTab: SettingsTab = 'look';
+let lastProjectorTab: SettingsTab = 'access';
 
 const SKY_FIXED: [Settings['timeOfDay'], string, LineIconName][] = [
   ['morning', 'Morning', 'sunrise'],
@@ -67,12 +69,14 @@ export function SettingsModal() {
   const settings = useUI((s) => s.settings);
   const active = useUI((s) => s.quality);
   const inGame = useUI((s) => s.screen === 'game');
+  const projector = useUI((s) => !!s.online?.projector);
   const muted = useUI((s) => s.muted);
   const set = useUI((s) => s.set);
-  const [tab, setTab] = useState<SettingsTab>(lastSettingsTab);
+  const [tab, setTab] = useState<SettingsTab>(projector ? lastProjectorTab : lastSettingsTab);
   const [resetting, setResetting] = useState(false);
   const showTab = (t: SettingsTab) => {
-    lastSettingsTab = t;
+    if (projector) lastProjectorTab = t;
+    else lastSettingsTab = t;
     setTab(t);
   };
   const previewAt = useRef(0);
@@ -87,7 +91,7 @@ export function SettingsModal() {
         void (async () => {
           const q = rememberedQuality() ?? (await deviceQuality());
           // Only apply if the user has not switched away from Auto while deviceQuality() resolved.
-          if (useUI.getState().settings.quality === 'auto') void session.applyQuality(q, settings.quality);
+          if (isProjectorProfile() === projector && useUI.getState().settings.quality === 'auto') void session.applyQuality(q, settings.quality);
         })();
       else if (p.quality) void session.applyQuality(p.quality, settings.quality);
     }
@@ -176,7 +180,7 @@ export function SettingsModal() {
   const blurNote = !effectsOn ? tr("High and Ultra quality only") : stillCamera ? tr("Off while motion is reduced") : tr("Fast camera sweeps streak slightly");
   return (
     <Modal onClose={closeBack} width={560}>
-      <h3>{tr('Settings')}</h3>
+      <h3>{tr(projector ? 'Presentation settings' : 'Settings')}</h3>
       {field('access', tr('Language'), seg<Language>(
         LANGUAGES.map((language) => [language, LANGUAGE_NAMES[language]]),
         tr.language,
@@ -189,8 +193,10 @@ export function SettingsModal() {
         onChange={showTab}
         items={[
           { id: 'look', label: tr("Look"), icon: 'look' },
-          { id: 'play', label: tr("Play"), icon: 'play' },
-          { id: 'controls', label: tr("Controls"), icon: 'keyboard' },
+          ...(!projector ? [
+            { id: 'play', label: tr("Play"), icon: 'play' },
+            { id: 'controls', label: tr("Controls"), icon: 'keyboard' },
+          ] as const : []),
           { id: 'sound', label: tr("Sound"), icon: 'sound' },
           { id: 'access', label: tr("Access"), icon: 'access' },
         ]}
@@ -314,7 +320,7 @@ export function SettingsModal() {
               tr("Interface size"),
               <div className="seg size-seg">
                 {(
-                  [
+                  projector ? PROJECTOR_SCALES.map((k): [number, string] => [k, new Intl.NumberFormat(tr.language, { style: 'percent' }).format(k)]) : [
                     [0.9, tr("Compact")],
                     [1, tr("Standard")],
                     [1.12, tr("Large")],
@@ -338,7 +344,7 @@ export function SettingsModal() {
               seg<Settings['highContrast']>([['system', tr("As my device")], ['on', tr("On")], ['off', tr("Off")]], settings.highContrast, (highContrast) => upd({ highContrast })),
               tr("Solid panels, higher-contrast text and stronger outlines."),
             )}
-            {field(
+            {!projector && field(
               'crew',
               tr("Player colours"),
               seg<Settings['palette']>([['standard', tr("Standard")], ['colorblind', tr("Colour-blind safe")]], settings.palette, (palette) => upd({ palette })),
@@ -365,7 +371,7 @@ export function SettingsModal() {
           onBlur={() => setResetting(false)}
         >
           <LineIcon name="refresh" size={18} />
-          <Morph>{resetting ? tr("Reset display, game and control settings?") : tr("Reset to defaults")}</Morph>
+          <Morph>{resetting ? tr(projector ? 'Reset presentation settings?' : 'Reset display, game and control settings?') : tr("Reset to defaults")}</Morph>
         </button>
         <span className="footer-gap" aria-hidden />
         <button type="button" className="btn gold" onClick={closeBack}>

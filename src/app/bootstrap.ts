@@ -96,6 +96,13 @@ async function start() {
   // (The GPU device is asked for at once: it is on its way while the rest starts.)
   void probeGpu();
   const params = new URLSearchParams(location.search);
+  if (!arrival.watch && !params.has('watch') && !params.has('autostart')) {
+    try {
+      if (linkFrom(location)?.projector) session.switchPresentation(true);
+    } catch {
+      // Malformed room links are handled by the normal navigation flow.
+    }
+  }
   const store = useUI.getState();
   const q = params.get('q');
   // ?q= for testing; Auto picks for the device (or what it settled on here before).

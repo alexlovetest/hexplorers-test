@@ -77,6 +77,7 @@ describe('public projector waiting room', () => {
     useOnline.getState().set({ code: room.code, link: 'open', you: { seat: null, user: '', host: false, watch: true }, room });
     const harbour = () => renderToStaticMarkup(createElement(Harbour));
     expect(harbour()).toContain('Not connected · Ready');
+    expect(harbour()).toContain('aria-label="Full screen"');
     useOnline.getState().set({ room: { ...room, seats: room.seats.map((seat) => seat.seat === 1 ? { ...seat, ready: false, online: true } : seat) } });
     expect(harbour()).toContain('Connected · Not ready');
     useOnline.getState().set({ room: { ...room, phase: 'playing' }, playing: true });

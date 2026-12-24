@@ -244,6 +244,8 @@ const PATHS = {
   check: <path d="M20 6 9 17l-5-5" />,
   plus: <path d="M12 5v14M5 12h14" />,
   minus: <path d="M5 12h14" />,
+  fullscreen: <path d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5" />,
+  exitFullscreen: <path d="M4 9h5V4m11 5h-5V4m-6 16v-5H4m11 5v-5h5" />,
   arrowRight: <path d="M5 12h14M12.5 5.5 19 12l-6.5 6.5" />,
   chevronDown: <path d="m6 9 6 6 6-6" />,
   user: (

@@ -28,7 +28,7 @@ import {
 } from '../engine';
 import { useUI } from '../game/store';
 import { session } from '../app/session';
-import { resetCurrentView } from '../app/viewMode';
+import { resetCurrentView, zoomFlatBy } from '../app/viewMode';
 import { PLAYER_PALETTE } from '../render/board/pieces';
 import { DEV_NAMES, DEV_TEXT, CARD_ICON, CARD_NAMES, CARD_TINT, asset } from '../game/names';
 import { tokensOf, type TokenHolding } from '../game/holdings';
@@ -52,6 +52,7 @@ import { ModuleLedger } from './modules/Ledger';
 import { Filled, LineIcon } from './LineIcons';
 import { VentureGlyph, marksOf, standingsOf, venturesHeld } from './modules/standings';
 import { pointParts, signed } from '../game/points';
+import { ProjectorControls } from './ProjectorControls';
 
 // ------------------------------------------------------------------ players
 
@@ -75,7 +76,7 @@ export function PlayerPanels() {
       {/* The expansions' standing information (the guild board, the ventures, the disaster track) under the players,
           one width with them; the view's switch at the column's foot. */}
       {!projector && <ErrorBoundary name="ledger"><ModuleLedger /></ErrorBoundary>}
-      <ViewToggle />
+      {!projector && <ViewToggle />}
     </div>
   );
 }
@@ -374,7 +375,7 @@ export function TopRight() {
   const { all: earning, text: earned } = incomeLine(income, tr.language);
   return (
     <div className="topright" data-hud-obstacle="topright">
-      <div className="toolbar parchment">
+      {projector ? <ProjectorBoardControls /> : <div className="toolbar parchment">
         <ResetViewButton />
         <ChatButton />
         <button className="icon-btn tip" data-tip={tr("Rules")} onClick={() => (sfx.play('click', { volume: 0.65 }), set({ modal: 'rules' }))} aria-label={tr("Rules")}>
@@ -391,7 +392,7 @@ export function TopRight() {
         <button className="icon-btn tip" data-tip={tr("Leave game")} onClick={() => (sfx.play('click', { volume: 0.65 }), set({ modal: 'menu' }))} aria-label={tr("Leave game")}>
           <ExitIcon />
         </button>
-      </div>
+      </div>}
       {/* The supply's stacks; under each, what your buildings draw from it on an average roll. The
           commodities and oil, when they're in play, stand in a row of their own under the resources. */}
       <div className={`bank parchment${earning > 0 ? ' with-income' : ''}${extras.length > 0 ? ' with-extras' : ''}`} data-anchor="bank" style={{ ['--cols' as string]: RESOURCES.length + (devs ? 1 : 0) }}>
@@ -423,6 +424,37 @@ export function TopRight() {
       </div>
       <LogPanel projector={projector} />
     </div>
+  );
+}
+
+export function ProjectorBoardControls() {
+  const tr = useT();
+  const flat = useUI((s) => s.viewMode === '2d');
+  const introducing = useUI((s) => s.introducing);
+  const zoom = (factor: number) => flat ? zoomFlatBy(factor) : session.world?.rig.adjustView({ zoom: 1 / factor });
+  return (
+    <ProjectorControls>
+      <div className="projector-camera" inert={introducing}>
+        <ViewToggle projector />
+        <ResetViewButton />
+        <button type="button" className="icon-btn tip" aria-label={tr('Zoom in')} data-tip={tr('Zoom in')} onClick={() => zoom(1.25)}>
+          <LineIcon name="plus" size={18} />
+        </button>
+        <button type="button" className="icon-btn tip" aria-label={tr('Zoom out')} data-tip={tr('Zoom out')} onClick={() => zoom(1 / 1.25)}>
+          <LineIcon name="minus" size={18} />
+        </button>
+        <button type="button" className="icon-btn tip" aria-label={tr('Rotate left')} data-tip={tr('Rotate left')} disabled={flat} onClick={() => session.world?.rig.adjustView({ yaw: Math.PI / 8 })}>
+          <LineIcon name="undo" size={18} />
+        </button>
+        <button type="button" className="icon-btn tip" aria-label={tr('Rotate right')} data-tip={tr('Rotate right')} disabled={flat} onClick={() => session.world?.rig.adjustView({ yaw: -Math.PI / 8 })}>
+          <LineIcon name="refresh" size={18} />
+        </button>
+      </div>
+      <MuteButton />
+      <button type="button" className="icon-btn tip" aria-label={tr('Leave projector mode')} data-tip={tr('Leave projector mode')} onClick={() => useUI.getState().set({ modal: 'menu' })}>
+        <ExitIcon />
+      </button>
+    </ProjectorControls>
   );
 }
 

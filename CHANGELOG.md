@@ -6,6 +6,7 @@
 - Corregida la apertura directa de `/p/CODE` al cargar la aplicación.
 - Vista de escritorio para el proyector, en español e inglés, con jugador activo, turno, fase, distinciones, reserva, tirada y acontecimientos públicos. Reutiliza el tablero y sus animaciones.
 - Sala de espera de solo lectura para el proyector con código ampliado, QR de jugador, asientos y reglas en vivo. Las invitaciones usan el origen público configurado y la pantalla abre el tablero al iniciar la partida.
+- Controles de presentación para el proyector con pantalla completa, barra que se oculta por inactividad, escala de 100 %, 125 % o 150 % y preferencias locales separadas. La pantalla se mantiene activa en navegadores compatibles.
 
 ## 0.2.0 · Piloto local
 

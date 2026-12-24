@@ -503,6 +503,17 @@ export class CameraRig {
     this.goal.distance = clamp(this.goal.distance * factor, this.limits.minDist, Math.max(this.limits.maxDist * boardFrame.scale, homePose().distance * 1.15));
   }
 
+  /** Stepped camera controls use the same distance and yaw as the wheel and orbit gestures. */
+  adjustView({ zoom = 1, yaw = 0 }: { zoom?: number; yaw?: number }) {
+    if (this.locked) return;
+    this.endFlight();
+    this.focusToken++;
+    this.glide.set(0, 0);
+    this.orbitGlide.set(0, 0);
+    this.zoomBy(zoom);
+    this.goal.yaw += yaw;
+  }
+
   panBy(nx: number, ny: number) {
     const scale = this.goal.distance * 0.9;
     const cos = Math.cos(this.goal.yaw);

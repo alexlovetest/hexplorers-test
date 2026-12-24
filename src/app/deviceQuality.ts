@@ -8,24 +8,24 @@
 
 import type { Quality } from '../render/core/stage';
 import { probeGpu, probedAdapter } from '../render/core/gpuProbe';
+import { preferenceKey } from './presentationStorage';
 
-const KEY = 'exploratory.autoQuality';
 const PRESETS: readonly Quality[] = ['low', 'medium', 'high', 'ultra'];
-/** Set once a step down is the player's to accept (see rememberedQuality). */
-const ASKS = 'exploratory.autoQualityAsks';
 
 /** What Auto settled on for this device before (a step down the player accepted, or an accepted High). */
 export function rememberedQuality(): Quality | null {
   try {
+    const key = preferenceKey('autoQuality');
+    const asks = preferenceKey('autoQualityAsks');
     // A Low or Medium kept without the ASKS mark was a step down Auto took by itself, which could
     // misread a game's start (its shaders building, the island rising) as a slow device: it's let
     // go of, once, and the device's own pick stands again. (An accepted High stays.)
-    if (!localStorage.getItem(ASKS)) {
-      localStorage.setItem(ASKS, '1');
-      const was = localStorage.getItem(KEY);
-      if (was === 'low' || was === 'medium') localStorage.removeItem(KEY);
+    if (!localStorage.getItem(asks)) {
+      localStorage.setItem(asks, '1');
+      const was = localStorage.getItem(key);
+      if (was === 'low' || was === 'medium') localStorage.removeItem(key);
     }
-    const v = localStorage.getItem(KEY) as Quality | null;
+    const v = localStorage.getItem(key) as Quality | null;
     return v && PRESETS.includes(v) ? v : null;
   } catch {
     return null;
@@ -34,18 +34,16 @@ export function rememberedQuality(): Quality | null {
 
 export function rememberQuality(q: Quality) {
   try {
-    localStorage.setItem(KEY, q);
+    localStorage.setItem(preferenceKey('autoQuality'), q);
   } catch {
     /* storage unavailable */
   }
 }
 
-const FLOOR_KEY = 'exploratory.pixelFloor';
-
 /** How much of the pixel floor Auto kept for this device (see Stage.floorScale), if it lowered it. */
 export function rememberedFloor(): number | null {
   try {
-    const v = Number(localStorage.getItem(FLOOR_KEY) ?? NaN);
+    const v = Number(localStorage.getItem(preferenceKey('pixelFloor')) ?? NaN);
     return v >= 0 && v <= 1 ? v : null;
   } catch {
     return null;
@@ -54,7 +52,7 @@ export function rememberedFloor(): number | null {
 
 export function rememberFloor(k: number) {
   try {
-    localStorage.setItem(FLOOR_KEY, String(k));
+    localStorage.setItem(preferenceKey('pixelFloor'), String(k));
   } catch {
     /* storage unavailable */
   }

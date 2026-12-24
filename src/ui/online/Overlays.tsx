@@ -24,6 +24,7 @@ import { REACTION_WORDS } from '../../online/words';
 import { fromEvents, markOf, sinceMark, type Mark } from '../../online/away';
 import { turnTone } from '../../app/chromeTint';
 import { projectorStatus } from '../../game/projector';
+import { keepScreenAwake } from '../../app/presentation';
 import { PLAYER_PALETTE } from '../../render/board/pieces';
 import { CloseIcon, LineIcon } from '../LineIcons';
 import { Morph } from '../Morph';
@@ -342,34 +343,7 @@ function useWakeLock() {
   const me = useOnline((s) => (s.watch ? null : (s.you?.seat ?? null)));
   const yours = useUI((s) => !!s.view && me !== null && !session.presenter?.spectating && owedKey(s.view, me) !== null);
   const on = yours && isTouch();
-  useEffect(() => {
-    const wl = (navigator as Navigator & { wakeLock?: { request(type: 'screen'): Promise<{ release(): Promise<void>; addEventListener(t: 'release', f: () => void): void }> } }).wakeLock;
-    if (!on || !wl) return;
-    let lock: { release(): Promise<void> } | null = null;
-    let done = false;
-    const take = async () => {
-      if (done || lock || document.visibilityState !== 'visible') return;
-      try {
-        const l = await wl.request('screen');
-        if (done) return void l.release().catch(() => {});
-        lock = l;
-        l.addEventListener('release', () => {
-          if (lock === l) lock = null;
-        });
-      } catch {
-        // (Refused, by a battery saver or a frame without the permission: the screen may sleep.)
-      }
-    };
-    const vis = () => void take();
-    void take();
-    document.addEventListener('visibilitychange', vis);
-    return () => {
-      done = true;
-      document.removeEventListener('visibilitychange', vis);
-      void lock?.release().catch(() => {});
-      lock = null;
-    };
-  }, [on]);
+  useEffect(() => on ? keepScreenAwake(document, navigator.wakeLock) : undefined, [on]);
 }
 
 /**

@@ -1,6 +1,7 @@
 // Display preferences that live outside React: interface size and forced reduced motion.
 
 import type { Settings } from '../game/store';
+import { isProjectorProfile } from './presentationStorage';
 
 let current: Pick<Settings, 'uiScale' | 'reduceMotion'> = { uiScale: 1, reduceMotion: 'system' };
 let listening = false;
@@ -9,9 +10,9 @@ let listening = false;
  * The HUD is laid out for about 1200×760 at size 1. Larger sizes only apply as far as the
  * window has room for them, so a big setting on a small screen never makes panels collide.
  */
-export function effectiveScale(scale: number) {
+export function effectiveScale(scale: number, width = window.innerWidth, height = window.innerHeight) {
   if (scale <= 1) return scale;
-  const fit = Math.min(window.innerWidth / 1200, window.innerHeight / 760);
+  const fit = Math.min(width / 1200, height / (isProjectorProfile() ? 720 : 760));
   return Math.max(1, Math.min(scale, fit));
 }
 
@@ -31,5 +32,6 @@ export function applyDisplaySettings(s: Pick<Settings, 'uiScale' | 'reduceMotion
   if (!listening) {
     listening = true;
     window.addEventListener('resize', apply);
+    document.addEventListener('fullscreenchange', apply);
   }
 }

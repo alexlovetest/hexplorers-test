@@ -968,8 +968,28 @@
 }
 
 /* The projector keeps the invitation visible beside the live seats and rules. */
+.harbour-screen:has(.projector-harbour) {
+  place-items: center;
+  padding-inline: max(12px, env(safe-area-inset-left), env(safe-area-inset-right));
+}
+
+.harbour.projector-harbour {
+  zoom: var(--ui-scale, 1);
+  max-width: calc((100vw - 32px) / var(--ui-scale, 1));
+  max-height: calc((100dvh - 24px) / var(--ui-scale, 1));
+}
+
 .harbour.wide.projector-harbour {
-  width: min(1280px, calc(100vw - 32px));
+  width: 1280px;
+}
+
+.projector-harbour .page-head {
+  flex-wrap: wrap;
+}
+
+.projector-harbour .projector-controls {
+  width: auto;
+  margin-inline-start: auto;
 }
 
 .projector-lobby {
@@ -1088,7 +1108,7 @@
 }
 
 .online-hud.projector-link:not(.inline) {
-  top: calc(var(--edge) + env(safe-area-inset-top) + 108px);
+  top: calc((var(--edge) + 96px) * var(--ui-scale, 1) + env(safe-area-inset-top));
 }
 
 /* (The table's pause pill, in this column online rather than where a solo game puts it.) */

@@ -1481,7 +1481,8 @@ function FlatDice({ layout }: { layout: Layout }) {
 // ------------------------------------------------------------------ switch
 
 /** The 2D/3D switch: which view is on, and a press (or V) for the other. */
-export function ViewToggle() {
+export function ViewToggle({ projector = false }: { projector?: boolean }) {
+  const tr = useT();
   const mode = useUI((s) => s.viewMode);
   const binds = useUI((s) => s.settings.keys);
   const flat = mode === '2d';
@@ -1492,8 +1493,8 @@ export function ViewToggle() {
       type="button"
       className={`view-toggle${flat ? ' flat' : ''}`}
       aria-pressed={flat}
-      aria-label={flat ? `2D flat map${keyHint}` : `3D island, switch to 2D flat map${keyHint}`}
-      title={flat ? `Back to the 3D island${keyHint}` : `Flat map${keyHint}`}
+      aria-label={projector ? `${tr(flat ? 'Switch to 3D' : 'Switch to 2D')}${keyHint}` : flat ? `2D flat map${keyHint}` : `3D island, switch to 2D flat map${keyHint}`}
+      title={projector ? `${tr(flat ? 'Switch to 3D' : 'Switch to 2D')}${keyHint}` : flat ? `Back to the 3D island${keyHint}` : `Flat map${keyHint}`}
       onClick={() => {
         sfx.play('card', { volume: 0.48, rate: flat ? 1.08 : 0.92 });
         toggleView();

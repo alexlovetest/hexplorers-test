@@ -11,6 +11,7 @@ import { RESOURCES } from '../engine/types';
 import type { WeatherMode } from '../render/env/weather';
 import type { EventDieResult } from '../render/fx/eventDie';
 import type { Quality } from '../render/core/stage';
+import { isProjectorProfile, preferenceKey, PROJECTOR_SCALES, setProjectorProfile } from '../app/presentationStorage';
 
 /** 'leaving': the island sinking after a game, before the title returns (neither shows). 'harbour': an online room's lobby. */
 export type Screen = 'title' | 'game' | 'leaving' | 'editor' | 'harbour';
@@ -296,7 +297,7 @@ export function flushSettings() {
   settingsTimer = null;
   if (!settingsPending) return;
   try {
-    localStorage.setItem('exploratory.settings', JSON.stringify({ ...settingsPending, v: 3 }));
+    localStorage.setItem(preferenceKey('settings'), JSON.stringify({ ...settingsPending, v: 3 }));
   } catch {
     /* ignore */
   }
@@ -339,7 +340,7 @@ const num = (v: unknown, lo: number, hi: number, d: number) => (typeof v === 'nu
 const bool = (v: unknown, d: boolean) => (typeof v === 'boolean' ? v : d);
 
 /** Validate stored settings field by field, so an old or corrupted save can't break the game. */
-export function sanitizeSettings(raw: unknown): Settings {
+export function sanitizeSettings(raw: unknown, projector = false): Settings {
   const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
   const d = defaultSettings;
   const v = typeof r.v === 'number' ? r.v : 1;
@@ -358,7 +359,7 @@ export function sanitizeSettings(raw: unknown): Settings {
     confirmEndTurn: bool(r.confirmEndTurn, d.confirmEndTurn),
     confirmPlace: bool(r.confirmPlace, d.confirmPlace),
     motionBlur: bool(r.motionBlur, d.motionBlur),
-    uiScale: num(r.uiScale, 0.85, 1.3, d.uiScale),
+    uiScale: projector ? oneOf<number>(r.uiScale, PROJECTOR_SCALES, d.uiScale) : num(r.uiScale, 0.85, 1.3, d.uiScale),
     reduceMotion: oneOf(r.reduceMotion, ['system', 'on', 'off'] as const, d.reduceMotion),
     // (Older saves stored an on/off switch for passing showers.)
     weather: r.weather === true ? 'changing' : r.weather === false ? 'clear' : oneOf(r.weather, ['changing', 'clear', 'cloudy', 'rain', 'storm'] as const, d.weather),
@@ -381,12 +382,34 @@ export function sanitizeSettings(raw: unknown): Settings {
 
 function loadSettings(): Settings {
   try {
-    const raw = localStorage.getItem('exploratory.settings');
-    if (raw) return sanitizeSettings(JSON.parse(raw));
+    const raw = localStorage.getItem(preferenceKey('settings'));
+    if (raw) return sanitizeSettings(JSON.parse(raw), isProjectorProfile());
   } catch {
     /* storage unavailable or corrupt */
   }
   return { ...defaultSettings };
+}
+
+function loadMuted(): boolean {
+  try {
+    return localStorage.getItem(preferenceKey('muted')) === '1';
+  } catch {
+    return false;
+  }
+}
+
+type PresentationSettings = Pick<UIStore, 'settings' | 'muted'>;
+const profiles: [PresentationSettings?, PresentationSettings?] = [];
+
+/** Change this tab's profile without saving a projector change back to the player profile. */
+export function switchPresentationSettings(projector: boolean): boolean {
+  if (projector === isProjectorProfile()) return false;
+  flushSettings();
+  const { settings, muted } = useUI.getState();
+  profiles[Number(isProjectorProfile())] = { settings, muted };
+  setProjectorProfile(projector);
+  useUI.setState(profiles[Number(projector)] ?? { settings: loadSettings(), muted: loadMuted() });
+  return true;
 }
 
 export const useUI = create<UIStore>((set, get) => ({
@@ -437,18 +460,19 @@ export const useUI = create<UIStore>((set, get) => ({
   saveAway: false,
   hudHeld: false,
   introducing: false,
-  muted: (() => {
-    try {
-      return localStorage.getItem('exploratory.muted') === '1';
-    } catch {
-      return false;
-    }
-  })(),
+  muted: loadMuted(),
   set: (p) => {
     if (p.settings) {
       settingsPending = p.settings;
       if (settingsTimer) clearTimeout(settingsTimer);
       settingsTimer = setTimeout(flushSettings, 250);
+    }
+    if (p.muted !== undefined) {
+      try {
+        localStorage.setItem(preferenceKey('muted'), p.muted ? '1' : '0');
+      } catch {
+        /* storage unavailable */
+      }
     }
     set(p);
   },
