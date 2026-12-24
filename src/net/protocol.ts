@@ -231,8 +231,8 @@ export interface ChatLine {
 export type NackCode = 'stale' | 'rule' | 'bad' | 'order' | 'slow' | 'auth';
 
 export type ClientMsg =
-  /** First message on every socket. `last`/`hash`: a reconnect, from that seq. `watch`: as a spectator. */
-  | { t: 'hello'; proto: number; build: string; token: string; last?: number; hash?: string; watch?: boolean; seat?: string }
+  /** First message on every socket. `last`/`hash`: reconnect from that seq. `watch: 'projector'`: public read-only access. */
+  | { t: 'hello'; proto: number; build: string; token: string; last?: number; hash?: string; watch?: boolean | 'projector'; seat?: string }
   // Harbour (before play)
   | { t: 'claim'; seat: PlayerId; name?: string; color?: string; avatar?: number }
   | { t: 'unclaim' }

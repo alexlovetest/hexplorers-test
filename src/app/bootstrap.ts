@@ -75,7 +75,7 @@ async function openLink() {
     if (!link) return showRoomInUrl(null);
     // (A seat handed over from another device: its token is taken from the fragment, which the
     // join clears from the address.)
-    await session.join(link.code, { watch: link.watch, seat: link.seat });
+    await session.join(link.code, link);
   } catch (e) {
     console.error('could not open the link', e);
   }

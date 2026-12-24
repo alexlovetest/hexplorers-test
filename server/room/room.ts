@@ -21,9 +21,8 @@
 // snapshot; and since no reveal is sent before it's stored, nobody can have seen a roll or a card
 // that the rollback takes back (the keyed dice would redraw the same, but only what was kept).
 
-import { cardKinds, isPairedTurn, type Action, type Card, type GameEvent, type GameState, type PlayerId } from '../../src/engine';
+import { cardKinds, isPairedTurn, publicVictoryPoints, type Action, type Card, type GameEvent, type GameState, type PlayerId } from '../../src/engine';
 import type { BotDifficulty } from '../../src/engine/ai';
-import { eventsFor } from '../../src/engine/visibility';
 import { viewHash } from '../../src/engine/wire';
 import type { CustomMap } from '../../src/engine/maps/custom';
 import { avatarOf, pickCrew } from '../../src/game/names';
@@ -39,7 +38,7 @@ import { emptyClocks, expired, nextClocks, nextDue, owed, release, sameTimers, t
 import { islandName, momentOf, moveNote, overNote } from './notes';
 import { DEFAULT_SETTINGS, applySettings, checkRoomMap, gameOptions } from './settings';
 import { CHECKPOINT_EVERY, RoomStore, chunkSealed, isAction, type ChunkCheckpoint, type JournalBody, type LogEntry } from './store';
-import { Table, forcedRoll, reveals, type ViewKey } from './table';
+import { Table, forcedRoll, reveals, tableEvents, type ViewKey } from './table';
 import { RoomTalk } from './talk';
 
 // ------------------------------------------------------------------ tuning
@@ -188,6 +187,8 @@ interface Attachment {
   s?: PlayerId | null;
   g?: number;
   w?: boolean;
+  /** A read-only watcher, fixed by the handshake for the life of this socket. */
+  p?: true;
   /** Quick talk only (the identity says so): free text is neither sent nor shown to this socket. */
   q?: 1;
   /** An account's handle, for the seat it takes. */
@@ -350,6 +351,7 @@ export class Room {
       const path = new URL(req.url).pathname.split('/').pop();
       if (req.method === 'POST' && path === 'init') return this.init((await req.json()) as RoomInit);
       if (!this.meta) return json(404, { error: 'No such room.' });
+      if (req.method === 'HEAD' && path === 'card') return new Response(null);
       if (req.method === 'GET' && path === 'card') return json(200, this.card());
       if (req.method === 'POST' && path === 'map') {
         const body = (await req.json()) as { user?: string; map?: unknown };
@@ -575,6 +577,7 @@ export class Room {
       else if (!shouldBot && table.bots.has(s.seat)) table.botLeaves(s.seat);
     }
     for (const s of this.seats) if (s.kind === 'human') table.keep(s.seat);
+    if (this.watchers().some(({ a }) => a.p)) table.keep('p');
     this.talk = this.newTalk();
     this.chat = chat.slice(-CHAT_KEEP);
     if (!this.rt.env.LOCAL_GUESTS_ONLY && (m.phase === 'over' || m.phase === 'abandoned')) this.reveal = this.revealMsg();
@@ -769,10 +772,17 @@ export class Room {
     return !this.people().some((s) => this.online(s.seat, except));
   }
 
-  private send(ws: RoomSocket, msg: ServerMsg | string) {
-    const user = this.att(ws).u;
+  private send(ws: RoomSocket, msg: ServerMsg) {
+    if (!this.att(ws).p) return this.sendText(ws, JSON.stringify(msg));
+    const projected = this.projectorMessage(msg);
+    if (projected) this.sendText(ws, JSON.stringify(projected));
+  }
+
+  private sendText(ws: RoomSocket, text: string) {
+    const a = this.att(ws);
+    const user = a.u;
     if (user && this.rt.activeGuest?.(user) === false) return ws.close(4401, 'Session ended.');
-    const text = typeof msg === 'string' ? msg : JSON.stringify(msg);
+    if (a.p && (this.meta?.settings.spectators === 'none' || (user && this.meta?.banned.includes(user)))) return ws.close(4403, 'Not allowed.');
     this.counters.sent++;
     this.counters.sentBytes += text.length;
     try {
@@ -780,6 +790,43 @@ export class Room {
     } catch {
       // (A socket closing as we send: its close comes next.)
     }
+  }
+
+  private projectorMessage(msg: ServerMsg): ServerMsg | undefined {
+    switch (msg.t) {
+      case 'welcome':
+        return { t: 'welcome', proto: msg.proto, you: { seat: null, user: '', host: false, watch: true }, room: this.projectorRoom(msg.room), chat: [] };
+      case 'room':
+        return { t: 'room', room: this.projectorRoom(msg.room) };
+      case 'timers':
+        return { t: 'timers', timers: projectorTimers(msg.timers) };
+      case 'snap':
+      case 'gb':
+      case 'presence':
+      case 'error':
+        return msg;
+    }
+  }
+
+  private projectorRoom(room: RoomInfo): RoomInfo {
+    const { code, phase, createdAt, spectators } = room;
+    const { seats, preset, modules, map, layout, numberPlacement, victoryPoints, friendlyRobber, eventDeck, knobs, timer, botsFill, botDifficulty, takeBacks } = room.settings;
+    const settings: RoomSettings = { seats, preset, modules, map, layout, numberPlacement, victoryPoints, friendlyRobber, eventDeck, knobs, timer, botsFill, botDifficulty, takeBacks, spectators: room.settings.spectators, freeChat: false, rated: false };
+    const result = room.results;
+    const state = this.table?.state;
+    const results = result && state ? {
+      winner: result.winner,
+      standings: result.standings.map(({ seat, points, conceded, away }) => ({
+        seat, points: seat === result.winner ? points : publicVictoryPoints(state, seat), conceded, away,
+      })).sort((a, b) => (b.seat === result.winner ? 1 : 0) - (a.seat === result.winner ? 1 : 0) || b.points - a.points || a.seat - b.seat),
+      turns: result.turns,
+      durationMs: result.durationMs,
+      awards: result.awards,
+    } : undefined;
+    return {
+      code, phase, createdAt, spectators, settings, host: '', results,
+      seats: room.seats.map(({ seat, kind, name, color, avatar, online, away, conceded }) => ({ seat, kind, name, color, avatar, online, away, conceded })),
+    };
   }
 
   private queueMsg(to: Target, msg: ServerMsg) {
@@ -814,7 +861,7 @@ export class Room {
   private viewKeyOf(a: Attachment): ViewKey | null {
     if (!this.table) return null;
     if (a.s != null && !a.w && this.seats[a.s]?.kind === 'human') return a.s;
-    if (a.w && this.meta?.settings.spectators !== 'none') return 'w';
+    if (a.w && this.meta?.settings.spectators !== 'none') return a.p ? 'p' : 'w';
     return null;
   }
 
@@ -827,12 +874,16 @@ export class Room {
     }
     // (Each record list and each message is made into text once, however many sockets get it: the
     // spectators share one view, and the room's messages are the same for everyone they go to.)
-    const msgs = out.msgs.map((m) => ({ to: m.to, text: JSON.stringify(m.msg) }));
+    const msgs = out.msgs.map((m) => ({ ...m, text: JSON.stringify(m.msg) }));
     for (const { ws, a } of this.live()) {
       const k = this.viewKeyOf(a);
       const t = k === null ? undefined : texts.get(k);
-      if (t) this.send(ws, t);
-      for (const m of msgs) if (this.matches(m.to, ws, a)) this.send(ws, m.text);
+      if (t) this.sendText(ws, t);
+      for (const m of msgs) {
+        if (!this.matches(m.to, ws, a)) continue;
+        if (a.p) this.send(ws, m.msg);
+        else this.sendText(ws, m.text);
+      }
     }
     out.recs.clear();
     out.msgs = [];
@@ -924,6 +975,7 @@ export class Room {
       if (msg.t === 'act') return this.nack(ws, msg.n, 'slow', 'Too many messages.');
       return this.error(ws, 'slow', 'Too many messages.');
     }
+    if (a.p) return this.error(ws, 'projector', 'The projector is read-only.');
     a = this.att(ws);
     switch (msg.t) {
       case 'claim':
@@ -1000,10 +1052,15 @@ export class Room {
       this.error(ws, 'banned', 'You can’t join this room.');
       return ws.close(4403, 'Not allowed.');
     }
-    let seat = this.seats.findIndex((s) => s.kind === 'human' && s.user === who.user && !s.kicked);
+    const projector = msg.watch === 'projector';
+    if (projector && msg.seat !== undefined) {
+      this.error(ws, 'projector', 'A projector cannot take a seat.');
+      return ws.close(4403, 'Not allowed.');
+    }
+    let seat = projector ? -1 : this.seats.findIndex((s) => s.kind === 'human' && s.user === who.user && !s.kicked);
     const [blocked, old] = await Promise.all([
       this.rt.services.blocked(who.user).catch(() => [] as string[]),
-      seat < 0 && this.rt.services.aliases ? this.rt.services.aliases(who.user).catch(() => [] as string[]) : Promise.resolve([] as string[]),
+      !projector && seat < 0 && this.rt.services.aliases ? this.rt.services.aliases(who.user).catch(() => [] as string[]) : Promise.resolve([] as string[]),
     ]);
     if (this.rt.env.LOCAL_GUESTS_ONLY && !this.rt.sockets().includes(ws)) return;
     if (this.rt.activeGuest?.(who.user) === false) return ws.close(4401, 'Session ended.');
@@ -1034,7 +1091,7 @@ export class Room {
     const playing = m.phase !== 'harbour';
     const watch = seat < 0 && (playing || !!msg.watch);
     if (seat < 0 && this.rt.env.LOCAL_GUESTS_ONLY &&
-      this.live(ws).filter(({ a }) => a.s == null && a.u !== who.user).length >= 16) {
+      this.live(ws).filter(({ a }) => a.s == null && (projector || a.u !== who.user)).length >= 16) {
       this.error(ws, 'full', 'Too many guests without seats.');
       return ws.close(4429, 'Too many guests without seats.');
     }
@@ -1048,7 +1105,7 @@ export class Room {
         return ws.close(4429, 'Too many spectators.');
       }
     }
-    const a: Attachment = { v: 1, at: this.att(ws).at || this.rt.now(), u: who.user, nm: who.name.slice(0, NAME_MAX), s: seat >= 0 ? seat : null, w: watch, ...(who.quickTalk && { q: 1 as const }), ...(who.handle && { h: who.handle.slice(0, 20) }) };
+    const a: Attachment = { v: 1, at: this.att(ws).at || this.rt.now(), u: who.user, nm: who.name.slice(0, NAME_MAX), s: seat >= 0 ? seat : null, w: watch, ...(projector && { p: true as const }), ...(who.quickTalk && { q: 1 as const }), ...(who.handle && { h: who.handle.slice(0, 20) }) };
     if (seat >= 0) {
       a.g = this.seats[seat].gen;
       if (who.handle) this.seats[seat].handle = who.handle;
@@ -1062,22 +1119,23 @@ export class Room {
       }
     }
     if (this.rt.activeGuest?.(who.user) === false) return ws.close(4401, 'Session ended.');
-    if (this.rt.env.LOCAL_GUESTS_ONLY) {
+    if (!projector && this.rt.env.LOCAL_GUESTS_ONLY) {
       for (const old of this.live(ws)) {
-        if (old.a.u === who.user) old.ws.close(4409, 'Opened elsewhere.');
+        if (!old.a.p && old.a.u === who.user) old.ws.close(4409, 'Opened elsewhere.');
       }
     }
     this.setAtt(ws, a);
-    if (who.user === m.host) this.hostSeen = true;
-    if (this.hostGoneAt !== null && who.user === m.host) this.setHostGone(null);
-    // (Someone is here and the host isn't, with no hand-over coming: one is, from now.)
-    else this.armHostGone();
+    if (!projector) {
+      if (who.user === m.host) this.hostSeen = true;
+      if (this.hostGoneAt !== null && who.user === m.host) this.setHostGone(null);
+      else this.armHostGone();
+    }
     if (m.idleSince !== undefined) {
       delete m.idleSince;
       if (m.phase === 'harbour') this.saveRoom();
     }
     const you = { seat: seat >= 0 ? seat : null, user: who.user, host: m.host === who.user, watch, gen: a.g, ackN: seat >= 0 ? (this.open.lastN[seat] ?? 0) : undefined, ...(who.quickTalk && { quick: true }) };
-    this.send(ws, { t: 'welcome', proto: PROTO, you, room: this.info(), chat: this.chatFor(a) });
+    this.send(ws, { t: 'welcome', proto: PROTO, you, room: this.info(), chat: projector ? [] : this.chatFor(a) });
     if (this.table) {
       const k = this.viewKeyOf(a);
       if (k !== null) this.resync(ws, k, msg.last, msg.hash, seat >= 0 ? seat : null);
@@ -1117,14 +1175,14 @@ export class Room {
         const lastRec = list[list.length - 1];
         lastRec.h = viewHash(view);
         if (ackN) lastRec.ackN = ackN;
-        if (this.lastTimers) lastRec.timers = this.lastTimers;
+        if (this.lastTimers) lastRec.timers = k === 'p' ? projectorTimers(this.lastTimers) : this.lastTimers;
         return this.send(ws, { t: 'gb', list });
       }
     }
     const snap: ServerMsg = { t: 'snap', seq: t.state.seq, view, hash: viewHash(view) };
-    if (this.lastTimers) snap.timers = this.lastTimers;
+    if (this.lastTimers) snap.timers = k === 'p' ? projectorTimers(this.lastTimers) : this.lastTimers;
     if (ackN) snap.ackN = ackN;
-    if (t.state.seq === 0) snap.initialEvents = eventsFor(t.initialEvents, k === 'w' ? null : k);
+    if (t.state.seq === 0) snap.initialEvents = tableEvents(t.initialEvents, k);
     this.send(ws, snap);
   }
 
@@ -1138,8 +1196,8 @@ export class Room {
       this.open.goneAt[a.s] = now;
       if (this.allGone()) this.open.allGoneSince = now;
     }
-    if (a.w && this.table && this.watchers().length === 0) this.table.drop('w');
-    if (a.u === m.host && this.hostGoneAt === null && !this.live().some((x) => x.a.u === m.host)) this.setHostGone(now);
+    if (a.w && this.table && !this.watchers().some((x) => x.a.p === a.p)) this.table.drop(a.p ? 'p' : 'w');
+    if (!a.p && a.u === m.host && this.hostGoneAt === null && !this.live().some((x) => !x.a.p && x.a.u === m.host)) this.setHostGone(now);
     const empty = this.live().length === 0;
     if (empty && m.phase === 'harbour') {
       m.idleSince = now;
@@ -1199,7 +1257,7 @@ export class Room {
   /** The sockets of a user (their tabs) follow the seat they took. */
   private moveUser(user: string, seat: PlayerId | null) {
     for (const x of this.live()) {
-      if (x.a.u !== user) continue;
+      if (x.a.p || x.a.u !== user) continue;
       x.a.s = seat;
       x.a.g = seat === null ? undefined : this.seats[seat].gen;
       x.a.w = false;
@@ -1410,7 +1468,7 @@ export class Room {
   private passHost() {
     const m = this.meta!;
     const here = this.live();
-    const next = this.people().find((s) => here.some((x) => x.a.u === s.user))?.user ?? here.find((x) => !x.a.w)?.a.u;
+    const next = this.people().find((s) => here.some((x) => !x.a.p && x.a.u === s.user))?.user ?? here.find((x) => !x.a.w)?.a.u;
     this.setHostGone(null);
     if (!next || next === m.host) return;
     m.host = next;
@@ -1450,7 +1508,7 @@ export class Room {
     // (A host who has not yet arrived is not gone: the creator may just be slow to connect.)
     if (!this.hostSeen) return;
     const here = this.live();
-    if (here.some((x) => x.a.u === m.host) || !here.some((x) => !x.a.w)) return;
+    if (here.some((x) => !x.a.p && x.a.u === m.host) || !here.some((x) => !x.a.w)) return;
     this.setHostGone(this.rt.now());
   }
 
@@ -1559,7 +1617,7 @@ export class Room {
       const k = this.viewKeyOf(x);
       if (k === null) continue;
       const view = table.view(k);
-      this.send(w, { t: 'snap', seq: table.state.seq, view, hash: viewHash(view), initialEvents: eventsFor(table.initialEvents, k === 'w' ? null : k) });
+      this.send(w, { t: 'snap', seq: table.state.seq, view, hash: viewHash(view), initialEvents: tableEvents(table.initialEvents, k) });
     }
     this.talk = this.newTalk();
     this.talk?.onEvents(table.initialEvents);
@@ -2046,10 +2104,10 @@ export class Room {
     if (sameTimers(this.lastTimers, timers)) return;
     this.lastTimers = timers;
     let carried = false;
-    for (const list of out.recs.values()) {
+    for (const [k, list] of out.recs) {
       if (!list.length) continue;
       const last = list.length - 1;
-      list[last] = { ...list[last], timers };
+      list[last] = { ...list[last], timers: k === 'p' ? projectorTimers(timers) : timers };
       carried = true;
     }
     // (Seats whose records carried none hear it on its own: everyone, when no record went out.)
@@ -2620,6 +2678,10 @@ export class Room {
  * An attachment's size as the platform counts it, near enough: its JSON, at two bytes a character
  * when any is past Latin-1 (a structured clone keeps such a string two bytes wide).
  */
+function projectorTimers({ now, seat, endsAt, paused }: Timers): Timers {
+  return { now, seat, endsAt, paused };
+}
+
 function attachmentSize(a: Attachment): number {
   const s = JSON.stringify(a);
   return /[^\u0000-\u00ff]/.test(s) ? s.length * 2 : s.length;

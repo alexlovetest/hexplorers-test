@@ -12,7 +12,7 @@ import { LOCAL_GUEST_TTL_MS } from '../../server/services';
 import { cards, legalActions, RESOURCES, type Action } from '../../src/engine';
 import { applyPatch, inflateView, viewHash, type WireView } from '../../src/engine/wire';
 import { PING, PROTO, type ClientMsg, type GameRecord, type ServerMsg } from '../../src/net/protocol';
-import { linkFrom, roomUrl } from '../../src/online/links';
+import { linkFrom, projectorUrl, roomUrl } from '../../src/online/links';
 import { encodeQr } from '../../src/online/qr';
 
 type Message<K extends ServerMsg['t']> = Extract<ServerMsg, { t: K }>;
@@ -71,7 +71,7 @@ async function withPilot(run: (pilot: {
   request: (path: string, options?: RequestInit) => Promise<Response>;
   guest: (name: string) => Promise<{ user: string; token: string }>;
   socket: (code: string, origin?: string | null) => WebSocket;
-  board: (code: string, token: string, watch?: boolean) => Promise<Peer>;
+  board: (code: string, token: string, watch?: boolean | 'projector') => Promise<Peer>;
   expire: (user: string) => Promise<void>;
 }) => Promise<void>) {
   const root = mkdtempSync(join(tmpdir(), 'hexplorers-pilot-'));
@@ -101,7 +101,7 @@ async function withPilot(run: (pilot: {
       ws.on('close', () => sockets.delete(ws));
       return ws;
     };
-    const board = async (code: string, token: string, watch = false) => {
+    const board = async (code: string, token: string, watch: boolean | 'projector' = false) => {
       const ws = socket(code);
       const peer = new Peer(ws);
       await once(ws, 'open');
@@ -131,6 +131,39 @@ async function withPilot(run: (pilot: {
 const auth = (token: string) => ({ authorization: `Bearer ${token}` });
 
 describe('Node local guest pilot', () => {
+  it('opens a projector link independently and revokes the projector guest during play', async () => {
+    await withPilot(async ({ origin, request, guest, board }) => {
+      const host = await guest('Nora');
+      const display = await guest('Projector');
+      const res = await request('rooms', { method: 'POST', headers: auth(host.token), body: JSON.stringify({ settings: { seats: 3 } }) });
+      const { code } = await res.json();
+      const link = new URL(projectorUrl(code, origin));
+      link.hash = '#seat=ignored-handoff';
+      expect(linkFrom(link)).toEqual({ code, watch: true, projector: true });
+      const status = await request(`rooms/${code}`, { method: 'HEAD' });
+      expect(status.status).toBe(200);
+      expect(await status.text()).toBe('');
+      expect((await request('rooms/000000', { method: 'HEAD' })).status).toBe(404);
+
+      const player = await board(code, host.token);
+      await wait(() => player.last('welcome')).toBeDefined();
+      player.send({ t: 'claim', seat: 0 });
+      await wait(() => player.last('room')?.room.seats[0].user).toBe(host.user);
+      const sameIdentity = await board(code, host.token, 'projector');
+      await wait(() => sameIdentity.last('welcome')?.you).toEqual({ seat: null, user: '', host: false, watch: true });
+      const projector = await board(code, display.token, 'projector');
+      await wait(() => projector.last('welcome')?.room.phase).toBe('harbour');
+      player.send({ t: 'start' });
+      await wait(() => projector.view).toBeDefined();
+      await wait(() => sameIdentity.view).toEqual(projector.view);
+      expect(player.last('snap')?.view).not.toBeUndefined();
+      expect((await request('auth/logout', { method: 'POST', headers: auth(display.token) })).status).toBe(200);
+      expect(await projector.closed).toBe(4401);
+      expect(await (await board(code, display.token, 'projector')).closed).toBe(4401);
+      expect(player.socket.readyState).toBe(WebSocket.OPEN);
+    });
+  });
+
   it('bounds pending connections, checks full origins and refuses expired or revoked sockets', { timeout: 30_000 }, async () => {
     await withPilot(async ({ origin, request, guest, board, socket, expire }) => {
       const g = await guest('Anfitrión');

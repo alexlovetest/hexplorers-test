@@ -125,6 +125,12 @@ export async function getRoom(code: string, o: { base?: string; f?: Fetch } = {}
   }
 }
 
+/** Check a projector link without reading the join page's room card. */
+export async function projectorRoomExists(code: string): Promise<boolean> {
+  const response = await timed(fetch, `/api/rooms/${encodeURIComponent(code)}`, { method: 'HEAD', cache: 'no-store' }, CONFIG_TIMEOUT_MS);
+  return response.status !== 404;
+}
+
 /** The room's socket, on this page's own host (the dev server proxies it, the Worker would serve it). */
 export function socketUrl(code: string, loc: Pick<Location, 'protocol' | 'host'> = location) {
   return `${loc.protocol === 'https:' ? 'wss' : 'ws'}://${loc.host}/api/rooms/${encodeURIComponent(code)}/ws`;

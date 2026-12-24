@@ -14,7 +14,7 @@
       // server either way.
       (function () {
         var p = location.pathname;
-        if (/^\/(r|w|replay|m|u)\/[^/]+\/?$/.test(p) || /^\/(new|multi)(\/[^/]*)?\/?$/.test(p)) {
+        if (/^\/(r|w|p|replay|m|u)\/[^/]+\/?$/.test(p) || /^\/(new|multi)(\/[^/]*)?\/?$/.test(p)) {
           location.replace('/?go=' + encodeURIComponent(p + location.search) + location.hash);
         }
       })();

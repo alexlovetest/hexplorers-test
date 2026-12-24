@@ -261,7 +261,7 @@ export interface UIStore {
    * view may never show of the others'). The rest of the room is in src/online/store.ts, loaded
    * only for online play.
    */
-  online: null | { code: string; watch: boolean; freeChat: boolean; rated?: boolean; points?: number[] };
+  online: null | { code: string; watch: boolean; projector?: boolean; freeChat: boolean; rated?: boolean; points?: number[] };
   /** Online, the table's news for a screen reader: the room's notices, a reaction, a hail (politely, outside the HUD). */
   tableNews: string;
   /** A solo game paused (P): bots wait and animations stop. */

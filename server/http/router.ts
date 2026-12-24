@@ -90,11 +90,11 @@ const createRoom: Handler = async (req, _p, ctx) => {
   }
 };
 
-const roomCard: Handler = async (_req, p, ctx) => {
+const roomCard: Handler = async (req, p, ctx) => {
   if (!ROOM_CODE_RE.test(p.code)) return fail(404, 'No such room.');
   if (await limited(ctx, 'lookup', 20, 20)) return fail(429, 'Too many lookups: wait a minute.');
-  const r = await ctx.rooms.fetch(p.code, 'card', { method: 'GET' });
-  return new Response(r.body, { status: r.status, headers: HEADERS });
+  const r = await ctx.rooms.fetch(p.code, 'card', { method: req.method });
+  return new Response(req.method === 'HEAD' ? null : r.body, { status: r.status, headers: HEADERS });
 };
 
 const roomMap: Handler = async (req, p, ctx) => {
@@ -130,6 +130,7 @@ const LOCAL_ROUTES: Route[] = [
   { method: 'GET', path: '/api/me', handler: me },
   { method: 'POST', path: '/api/rooms', handler: createRoom },
   { method: 'GET', path: '/api/rooms/:code', handler: roomCard },
+  { method: 'HEAD', path: '/api/rooms/:code', handler: roomCard },
   { method: 'POST', path: '/api/rooms/:code/map', handler: roomMap },
   { method: 'POST', path: '/api/auth/logout', handler: localLogout },
 ];
@@ -145,6 +146,7 @@ export const ROUTES: Route[] = [
   { method: 'GET', path: '/api/me', handler: me },
   { method: 'POST', path: '/api/rooms', handler: createRoom },
   { method: 'GET', path: '/api/rooms/:code', handler: roomCard },
+  { method: 'HEAD', path: '/api/rooms/:code', handler: roomCard },
   { method: 'POST', path: '/api/rooms/:code/map', handler: roomMap },
   { method: 'GET', path: '/api/replays/:id', handler: replay },
   // Extension points: each feature replaces its line with its own routes.

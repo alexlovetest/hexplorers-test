@@ -9,7 +9,7 @@ import { b64url } from '../net/codes';
 import type { Card, CardCounts, PlayerId } from '../engine';
 import type { BotDifficulty } from '../engine/ai';
 import { Connection, type ConnectionDeps } from './connection';
-import { createRoom, fetchConfig, getRoom, socketUrl, ApiError, type Unavailable } from './api';
+import { createGuest, createRoom, fetchConfig, getRoom, projectorRoomExists, socketUrl, ApiError, type Unavailable } from './api';
 import { ensureGuest, forgetIdentity, loadIdentity, loadProfile, type Profile } from './identity';
 import { aboardElsewhere, becomeOwnSailor, setAboard } from './tabs';
 import { RemoteHost } from './remoteHost';
@@ -52,6 +52,7 @@ export interface RoomHooks {
 
 export interface JoinOptions {
   watch?: boolean;
+  projector?: boolean;
   /** A handed-off seat's token, from a link's #seat= fragment (memory only). */
   seatToken?: string;
   profile?: Profile;
@@ -115,6 +116,7 @@ export async function hostRoom(settings: Partial<RoomSettings>, name: string): P
 export class RoomClient {
   readonly code: string;
   readonly watch: boolean;
+  readonly projector: boolean;
   host: RemoteHost | null = null;
   private conn: Connection | null = null;
   private token = '';
@@ -137,15 +139,16 @@ export class RoomClient {
     private hooks: RoomHooks,
   ) {
     this.code = code;
-    this.watch = !!o.watch;
-    this.seatToken = o.seatToken;
+    this.projector = !!o.projector;
+    this.watch = this.projector || !!o.watch;
+    this.seatToken = this.projector ? undefined : o.seatToken;
     useOnline.getState().set({ ...EMPTY_ROOM, code, watch: this.watch, link: 'connecting' });
   }
 
   /** Check there's a server, make sure of an identity, and open the socket. */
   async open() {
     // (Asked alongside the server's own questions, so a join waits no longer for it.)
-    const kept = loadIdentity();
+    const kept = this.watch ? null : loadIdentity();
     const twin = kept && !this.watch && !this.seatToken ? aboardElsewhere(this.code, kept.user) : Promise.resolve(false);
     const cfg = await fetchConfig();
     if (this.left) return;
@@ -154,9 +157,11 @@ export class RoomClient {
       return this.fail(unavailableText(cfg.why));
     }
     // (A code that names no room would only be knocked at again and again: say so instead.)
-    const card = await getRoom(this.code).catch(() => undefined);
+    const exists = this.projector
+      ? await projectorRoomExists(this.code).catch(() => true)
+      : (await getRoom(this.code).catch(() => undefined)) !== null;
     if (this.left) return;
-    if (card === null) return this.fail('There’s no harbour with that code. Check it, or ask for the link again.');
+    if (!exists) return this.fail('There’s no harbour with that code. Check it, or ask for the link again.');
     // (Another tab of this browser aboard as this sailor: this one would take its seat. Ask first.)
     if (await twin) {
       if (this.left) return;
@@ -184,7 +189,7 @@ export class RoomClient {
   /** A guest pass if need be, and the socket. */
   private async board() {
     try {
-      this.token = (await ensureGuest(this.profile().name)).token;
+      this.token = this.projector ? (await createGuest('Projector')).token : (await ensureGuest(this.profile().name)).token;
     } catch (e) {
       return this.fail(e instanceof ApiError ? e.message : 'Couldn’t make you a guest pass. Try again in a moment.');
     }
@@ -198,12 +203,12 @@ export class RoomClient {
       hello: () => {
         const resume = this.host?.resumeInfo() ?? null;
         this.resumed = !!resume;
-        return { t: 'hello', proto: PROTO, build: BUILD, token: this.token, ...(resume && { last: resume.last, hash: resume.hash }), ...(this.watch && { watch: true }), ...(this.seatToken && { seat: this.seatToken }) };
+        return { t: 'hello', proto: PROTO, build: BUILD, token: this.token, ...(resume && { last: resume.last, hash: resume.hash }), ...(this.watch && { watch: this.projector ? 'projector' : true }), ...(this.seatToken && { seat: this.seatToken }) };
       },
       onMessage: (m) => this.onMessage(m),
       onState: (link) => useOnline.getState().set({ link }),
       // (A word from the room that already said why, kicked or the seat handed off, has closed it first.)
-      onClosed: (code) => this.closed(closeText(code), code === 4409),
+      onClosed: (code) => this.closed(this.projector && code === 4403 ? 'Projector access is unavailable.' : closeText(code), !this.projector && code === 4409),
       deps: this.o.deps,
     });
     this.conn.open();
@@ -219,7 +224,7 @@ export class RoomClient {
   }
 
   send(m: ClientMsg): boolean {
-    return this.conn?.send(m) ?? false;
+    return !this.projector && (this.conn?.send(m) ?? false);
   }
 
   // ------------------------------------------------------------------ messages
@@ -341,7 +346,7 @@ export class RoomClient {
         return;
       case 'error':
         // A token the server doesn't know (the guest was removed): forget it and come back as a new guest, once.
-        if (m.code === 'auth' && !this.welcomed && !this.triedNewGuest) {
+        if (m.code === 'auth' && !this.projector && !this.welcomed && !this.triedNewGuest) {
           this.triedNewGuest = true;
           forgetIdentity();
           this.conn?.close(1000, 'auth');
@@ -367,7 +372,7 @@ export class RoomClient {
     const you = st.you;
     if (you) {
       const seat = this.watch ? null : (room.seats.find((x) => x.kind === 'human' && x.user === you.user)?.seat ?? null);
-      const host = room.host === you.user;
+      const host = !this.projector && room.host === you.user;
       if (seat !== you.seat || host !== you.host) st.set({ you: { ...you, seat, host } });
       // Your seat's word to the dice, once the commitment is shown (see ARCHITECTURE.md, Fair dice).
       if (room.phase === 'harbour' && room.commit && seat !== null && this.entropyFor !== seat) {
@@ -406,7 +411,7 @@ export class RoomClient {
 
   private closed(why: string, rejoin = false) {
     this.conn?.close(1000, 'closed');
-    setAboard(null);
+    if (!this.projector) setAboard(null);
     useOnline.getState().set({ link: 'closed', closedWhy: why, rejoin });
     this.hooks.onClosed?.(why);
   }
@@ -520,7 +525,7 @@ export class RoomClient {
   leave() {
     if (this.left) return;
     this.left = true;
-    setAboard(null);
+    if (!this.projector) setAboard(null);
     this.send({ t: 'leave' });
     this.conn?.close(1000, 'leave');
     this.conn = null;

@@ -22,6 +22,8 @@ export function ChatButton() {
   const open = useUI((s) => s.chatOpen);
   const unread = useUI((s) => s.chatUnread);
   const set = useUI((s) => s.set);
+  const projector = useUI((s) => !!s.online?.projector);
+  if (projector) return null;
   return (
     <button
       className={`icon-btn tip chat-btn${open ? ' on' : ''}`}

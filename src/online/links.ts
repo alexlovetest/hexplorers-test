@@ -8,6 +8,7 @@ import { ROOM_CODE_ALPHABET, ROOM_CODE_LENGTH, ROOM_CODE_RE } from '../net/proto
 export interface RoomLink {
   code: string;
   watch: boolean;
+  projector?: boolean;
   /** A handed-off seat's token (from the fragment). */
   seat?: string;
 }
@@ -28,19 +29,22 @@ export const isCode = (c: string) => ROOM_CODE_RE.test(c);
 export const spacedCode = (c: string) => (c.length === 6 ? `${c.slice(0, 3)} ${c.slice(3)}` : c);
 
 /** A room's path (its link, without the origin). */
-export const roomPath = (code: string, watch = false) => `/${watch ? 'w' : 'r'}/${code}`;
+export const roomPath = (code: string, watch: boolean | 'projector' = false) => `/${watch === 'projector' ? 'p' : watch ? 'w' : 'r'}/${code}`;
 
 /** The whole link to share. */
 export const roomUrl = (code: string, watch = false, origin = location.origin) => `${origin}${roomPath(code, watch)}`;
 
-/** The room a page was opened for, if any: `/r/CODE`, `/w/CODE`, or the 404 page's `/?go=/r/CODE`. */
+export const projectorUrl = (code: string, origin = location.origin) => `${origin}${roomPath(code, 'projector')}`;
+
+/** The room a page was opened for: join, watch, or project, including links forwarded by the 404 page. */
 export function linkFrom(loc: Pick<Location, 'pathname' | 'search' | 'hash'>): RoomLink | null {
   const go = new URLSearchParams(loc.search).get('go');
   const path = go && go.startsWith('/') ? go.split(/[?#]/)[0] : loc.pathname;
-  const m = /^\/([rw])\/([^/]+)\/?$/.exec(path);
+  const m = /^\/([rwp])\/([^/]+)\/?$/.exec(path);
   if (!m) return null;
   const code = normalizeCode(decodeURIComponent(m[2]));
   if (!isCode(code)) return null;
+  if (m[1] === 'p') return { code, watch: true, projector: true };
   const seat = new URLSearchParams(loc.hash.replace(/^#/, '')).get('seat') ?? undefined;
   // (The room's seat token: seat.generation.expiry.mac, the last base64url.)
   return { code, watch: m[1] === 'w', ...(seat && /^[A-Za-z0-9_.-]{8,256}$/.test(seat) && { seat }) };
@@ -62,12 +66,13 @@ export function replayFrom(loc: Pick<Location, 'pathname' | 'search'>): string |
  * (spent once taken up) or the 404 page's ?go=; leaving a room takes it back to the start. Other
  * parameters (?q= and the like, for testing) stay.
  */
-export function showRoomInUrl(link: { code: string; watch: boolean } | null) {
+export function showRoomInUrl(link: RoomLink | null) {
   try {
     const params = new URLSearchParams(location.search);
     params.delete('go');
     const qs = params.toString();
-    const path = `${link ? roomPath(link.code, link.watch) : '/'}${qs ? `?${qs}` : ''}`;
+    const room = link ? roomPath(link.code, link.projector ? 'projector' : link.watch) : '/';
+    const path = `${room}${qs ? `?${qs}` : ''}`;
     if (location.pathname + location.search + location.hash !== path) history.replaceState(history.state, '', path);
   } catch {
     /* (a sandboxed frame: the address stays as it was) */

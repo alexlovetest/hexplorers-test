@@ -13,7 +13,7 @@ import type { CfExecutionContext, WorkerEnv } from './types';
 export { RoomDO } from './room-do';
 
 /** The SPA's own routes: the page reads its path (see ARCHITECTURE.md, "Client links"). */
-const PAGE = /^\/(r|w|replay|m|new|u)(\/|$)/;
+const PAGE = /^\/(r|w|p|replay|m|new|u)(\/|$)/;
 
 /**
  * At a former address: its pages move to the same path at PUBLIC_URL's (301), and /sw-off

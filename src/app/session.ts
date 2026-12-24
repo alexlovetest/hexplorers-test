@@ -680,16 +680,18 @@ class Session {
    * `seat`: a handed-off seat's token, from a link's fragment. The online code is a chunk of its
    * own, fetched here: a solo player never loads it.
    */
-  async join(code: string, o: { watch?: boolean; seat?: string } = {}) {
+  async join(code: string, o: { watch?: boolean; projector?: boolean; seat?: string } = {}) {
     const [{ RoomClient }, { showRoomInUrl }] = await Promise.all([import('../online/client'), import('../online/links')]);
     this.leaveRoom();
-    const watch = !!o.watch;
+    const projector = !!o.projector;
+    const watch = projector || !!o.watch;
+    const link = { code, watch, projector };
     let myRoomSeat: PlayerId | null = null;
     let roomSeats: readonly { seat: PlayerId; kind: string }[] = [];
     let lastChatBell = 0;
     const room: RoomClient = new RoomClient(
       code,
-      { watch, seatToken: o.seat },
+      { watch, projector, seatToken: o.seat },
       {
         onGame: (host) => void this.play(room, host),
         onRoom: (info, you) => {
@@ -741,7 +743,8 @@ class Session {
             const rejoin = useOnline.getState().rejoin;
             await this.quitToTitle();
             useOnline.getState().set({ code, watch, closedWhy: why, rejoin });
-            useUI.getState().set({ screen: 'harbour', online: { code, watch, freeChat: false } });
+            useUI.getState().set({ screen: 'harbour', online: { ...link, freeChat: false } });
+            if (projector) showRoomInUrl(link);
           })();
         },
       },
@@ -750,8 +753,8 @@ class Session {
     this.conceded = false;
     // (The bots' think times as their pauses would be here: the pace setting over the animation speed.)
     room.waitScale = () => BOT_PACE[useUI.getState().settings.botPace] / Math.max(0.25, animSpeed());
-    useUI.getState().set({ screen: 'harbour', modal: null, online: { code, watch, freeChat: false }, chat: [], chatUnread: 0 });
-    showRoomInUrl({ code, watch });
+    useUI.getState().set({ screen: 'harbour', modal: null, online: { ...link, freeChat: false }, chat: [], chatUnread: 0 });
+    showRoomInUrl(link);
     await room.open();
   }
 
@@ -817,7 +820,7 @@ class Session {
     // opening on a table that's gone.)
     if (room && this.host && useUI.getState().screen !== 'game') this.end();
     if (useUI.getState().online || useUI.getState().screen === 'harbour') useUI.getState().set({ online: null, ...(useUI.getState().screen === 'harbour' && { screen: 'title' }) });
-    if (room) void import('../online/links').then((m) => m.showRoomInUrl(null));
+    if (room) void import('../online/links').then((m) => { if (!this.room) m.showRoomInUrl(null); });
   }
 
   /**

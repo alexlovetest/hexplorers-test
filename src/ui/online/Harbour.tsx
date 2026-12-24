@@ -19,7 +19,8 @@ import { QUICK_TALK, type ChatLine, type RoomInfo, type RoomSettings, type SeatI
 import { fetchConfig } from '../../online/api';
 import { lineText } from '../../online/client';
 import { loadProfile, saveProfile, type Profile } from '../../online/identity';
-import { roomUrl, spacedCode } from '../../online/links';
+import { projectorUrl, roomUrl, spacedCode } from '../../online/links';
+import { useUI } from '../../game/store';
 import { amHost, mySeat, useOnline } from '../../online/store';
 import { QUICK_WORDS } from '../../online/words';
 import { PLAYER_PALETTE, PRESET_COLORS } from '../../render/board/pieces';
@@ -80,6 +81,7 @@ export default function Harbour() {
   const upgrade = useOnline((s) => s.upgrade);
   const playing = useOnline((s) => s.playing);
   const watch = useOnline((s) => s.watch);
+  const projector = useUI((s) => !!s.online?.projector);
   const twin = useOnline((s) => s.twin);
   const me = useOnline(mySeat);
   const host = useOnline(amHost);
@@ -125,7 +127,7 @@ export default function Harbour() {
   const card = (body: React.ReactNode, wide = false) => (
     <motion.section
       className={`harbour title-card parchment menu-page${wide ? ' wide' : ''}`}
-      aria-label={tr("Harbour")}
+      aria-label={tr(projector ? 'Projector mode' : 'Harbour')}
       style={{ ['--pc' as string]: pc }}
       initial={{ opacity: 0, y: 16 }}
       animate={{ opacity: 1, y: 0 }}
@@ -141,8 +143,8 @@ export default function Harbour() {
           <LineIcon name="crew" size={22} />
         </span>
         <h2>
-          {tr("Harbour")}
-          {room && <small className="harbour-whose">{hostLine(room, host, tr)}</small>}
+          {tr(projector ? 'Projector mode' : 'Harbour')}
+          {room && !projector && <small className="harbour-whose">{hostLine(room, host, tr)}</small>}
         </h2>
         <LinkPill inline />
       </div>
@@ -204,12 +206,12 @@ export default function Harbour() {
       </div>
     );
   }
-  if (!room || !you || !code) {
+  if (projector || !room || !you || !code) {
     return (
       <div className="title-screen harbour-screen">
         {card(
           <p className="page-note harbour-wait" role="status">
-            {tr(link === 'offline' ? 'Waiting for the network…' : 'Rowing out to the harbour…')}
+            {tr(link === 'offline' ? 'Waiting for the network…' : projector && room ? 'Waiting for the game…' : 'Rowing out to the harbour…')}
           </p>,
         )}
       </div>
@@ -228,7 +230,7 @@ export default function Harbour() {
     <div className="title-screen harbour-screen">
       {card(
         <>
-          <Invite code={code} url={url} watchUrl={room.settings.spectators === 'link' ? roomUrl(code, true) : null} spectators={room.spectators} local={local} onQr={() => setQr({ url, title: 'Point a camera here to come aboard' })} />
+          <Invite code={code} url={url} watchUrl={room.settings.spectators === 'link' ? roomUrl(code, true) : null} projectorLink={hosting && room.settings.spectators === 'link' ? projectorUrl(code) : null} spectators={room.spectators} local={local} onQr={() => setQr({ url, title: 'Point a camera here to come aboard' })} />
           <div className="harbour-grid">
             <section className="harbour-col" aria-labelledby="harbour-crew">
               <h3 id="harbour-crew" className="harbour-h">
@@ -386,13 +388,13 @@ function VoyageSummary({ settings: s }: { settings: RoomSettings }) {
 }
 
 /** The room's code and the ways to pass it on (and, where the room lets anyone watch, the link to watch). */
-function Invite({ code, url, watchUrl, spectators, local, onQr }: { code: string; url: string; watchUrl: string | null; spectators: number; local: boolean; onQr: () => void }) {
+function Invite({ code, url, watchUrl, projectorLink, spectators, local, onQr }: { code: string; url: string; watchUrl: string | null; projectorLink: string | null; spectators: number; local: boolean; onQr: () => void }) {
   const tr = useT();
-  const [copied, setCopied] = useState<null | 'join' | 'watch'>(null);
+  const [copied, setCopied] = useState<null | 'join' | 'watch' | 'projector'>(null);
   const copyTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => () => void (copyTimer.current && clearTimeout(copyTimer.current)), []);
   const canShare = !local && typeof navigator !== 'undefined' && typeof navigator.share === 'function';
-  const copy = async (which: 'join' | 'watch', link: string) => {
+  const copy = async (which: 'join' | 'watch' | 'projector', link: string) => {
     press();
     try {
       await navigator.clipboard.writeText(link);
@@ -452,6 +454,12 @@ function Invite({ code, url, watchUrl, spectators, local, onQr }: { code: string
                 {spectators}
               </span>
             )}
+          </button>
+        )}
+        {projectorLink && (
+          <button className={`btn ghost small invite-copy${copied === 'projector' ? ' copied' : ''}`} onClick={() => void copy('projector', projectorLink)} aria-live="polite">
+            <LineIcon name={copied === 'projector' ? 'check' : 'copy'} size={16} />
+            <Morph>{tr(copied === 'projector' ? 'Projector link copied' : 'Copy projector link')}</Morph>
           </button>
         )}
         {!local && <Suspense fallback={null}><InviteFriend code={code} /></Suspense>}

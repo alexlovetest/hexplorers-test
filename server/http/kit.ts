@@ -22,7 +22,7 @@ export interface HttpContext {
 export type Handler = (req: Request, params: Record<string, string>, ctx: HttpContext) => Promise<Response>;
 
 export interface Route {
-  method: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE';
+  method: 'GET' | 'HEAD' | 'POST' | 'PATCH' | 'PUT' | 'DELETE';
   /** A path with :params, e.g. /api/rooms/:code; a trailing /* matches the rest. */
   path: string;
   handler: Handler;

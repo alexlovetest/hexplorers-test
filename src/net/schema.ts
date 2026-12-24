@@ -204,7 +204,7 @@ const MSGS = [
     token: str(512),
     last: opt(int(0, 1e7)),
     hash: opt(word(32)),
-    watch: opt(v.boolean()),
+    watch: opt(v.union([v.boolean(), v.literal('projector')])),
     seat: opt(str(512)),
   }),
   // (An avatar as ui/Avatar.tsx codes it: -1 the initial, -2 to -5 the crests, 0 and up the portraits.)

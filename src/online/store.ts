@@ -100,7 +100,7 @@ export function mySeat(s: Pick<OnlineStore, 'you' | 'room'>): SeatInfo | null {
 
 /** Whether you are the room's host (`room.host` names a seat, or a public id before one is taken). */
 export function amHost(s: Pick<OnlineStore, 'you' | 'room'>): boolean {
-  if (!s.you || !s.room) return false;
+  if (!s.you?.user || !s.room) return false;
   return s.you.host || s.room.host === s.you.user || (s.you.seat !== null && s.room.host === String(s.you.seat));
 }
 

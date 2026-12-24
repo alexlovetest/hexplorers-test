@@ -161,6 +161,7 @@ export function App() {
   // (The right column's top renders once there's a game to show.)
   const hasView = useUI((s) => s.view !== null);
   const online = useUI((s) => s.online !== null);
+  const projector = useUI((s) => !!s.online?.projector);
   useDockHeight(layer, screen === 'game' && !compact && hasView);
   useEffect(() => {
     if (glass) prepareGlassGrain();
@@ -255,18 +256,21 @@ export function App() {
           {/* (Online the table's pause stands in the online overlays' column, see Overlays.tsx.) */}
           {!online && <ErrorBoundary name="paused"><PausedPill /></ErrorBoundary>}
           <ErrorBoundary name="almanac"><AlmanacChip /></ErrorBoundary>
-          <ErrorBoundary name="chat"><ChatPanel /></ErrorBoundary>
-          <ErrorBoundary name="hand"><HandArea /></ErrorBoundary>
+          {!projector && <ErrorBoundary name="chat"><ChatPanel /></ErrorBoundary>}
+          {!projector && <ErrorBoundary name="hand"><HandArea /></ErrorBoundary>}
           <div className="dock" data-hud-obstacle="dock">
-            <ErrorBoundary name="offer"><IncomingOffer /></ErrorBoundary>
-            <ErrorBoundary name="my-offer"><OutgoingOffer /></ErrorBoundary>
-            {/* The decisions and the expansions' moves scroll as one when the room is short, so the turn's buttons below stay in reach. */}
-            <DecisionStack>
-              <ModuleDecisions />
-              <ErrorBoundary name="modules"><ModuleControls /></ErrorBoundary>
-            </DecisionStack>
+            {!projector && (
+              <>
+                <ErrorBoundary name="offer"><IncomingOffer /></ErrorBoundary>
+                <ErrorBoundary name="my-offer"><OutgoingOffer /></ErrorBoundary>
+                <DecisionStack>
+                  <ModuleDecisions />
+                  <ErrorBoundary name="modules"><ModuleControls /></ErrorBoundary>
+                </DecisionStack>
+              </>
+            )}
             <ModuleNews />
-            <ErrorBoundary name="actions"><ActionBar /></ErrorBoundary>
+            {!projector && <ErrorBoundary name="actions"><ActionBar /></ErrorBoundary>}
           </div>
           <ErrorBoundary name="banners"><Banners /></ErrorBoundary>
           <ErrorBoundary name="tooltip"><TileTooltip /></ErrorBoundary>
@@ -302,7 +306,7 @@ export function App() {
               )}
             </CompactStatus>
           </ErrorBoundary>
-          <ErrorBoundary name="chat"><ChatPanel /></ErrorBoundary>
+          {!projector && <ErrorBoundary name="chat"><ChatPanel /></ErrorBoundary>}
           {/* (Online the table's pause stands in the online overlays' column, see Overlays.tsx.) */}
           {!online && <ErrorBoundary name="paused"><PausedPill /></ErrorBoundary>}
           <div className="cdock">
@@ -315,20 +319,25 @@ export function App() {
               <ErrorBoundary name="ledger-button"><LedgerButton /></ErrorBoundary>
               <ViewToggle />
             </div>
-            <ErrorBoundary name="offer"><IncomingOffer /></ErrorBoundary>
-            <ErrorBoundary name="my-offer"><OutgoingOffer /></ErrorBoundary>
             <ErrorBoundary name="ledger"><LedgerSheet /></ErrorBoundary>
-            <ErrorBoundary name="pickbar"><PickBar /></ErrorBoundary>
-            {/* The decisions and the expansions' moves scroll as one, so the hand and the turn's buttons below stay in reach. */}
-            <DecisionStack>
-              <ModuleDecisions />
-              <ErrorBoundary name="modules"><ModuleControls /></ErrorBoundary>
-            </DecisionStack>
+            {!projector && (
+              <>
+                <ErrorBoundary name="offer"><IncomingOffer /></ErrorBoundary>
+                <ErrorBoundary name="my-offer"><OutgoingOffer /></ErrorBoundary>
+                <ErrorBoundary name="pickbar"><PickBar /></ErrorBoundary>
+                <DecisionStack>
+                  <ModuleDecisions />
+                  <ErrorBoundary name="modules"><ModuleControls /></ErrorBoundary>
+                </DecisionStack>
+              </>
+            )}
             <ModuleNews />
-            <div className="cdock-panel parchment" data-hud-obstacle="cdock">
-              <ErrorBoundary name="hand"><HandChips /></ErrorBoundary>
-              <ErrorBoundary name="actions"><CompactDockActions /></ErrorBoundary>
-            </div>
+            {!projector && (
+              <div className="cdock-panel parchment" data-hud-obstacle="cdock">
+                <ErrorBoundary name="hand"><HandChips /></ErrorBoundary>
+                <ErrorBoundary name="actions"><CompactDockActions /></ErrorBoundary>
+              </div>
+            )}
           </div>
           <ErrorBoundary name="banners"><Banners /></ErrorBoundary>
           <ErrorBoundary name="tooltip"><TileTooltip /></ErrorBoundary>

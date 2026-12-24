@@ -1,5 +1,9 @@
 # Historial de cambios
 
+## 0.3.0 · En desarrollo
+
+- Primera etapa del modo proyector. El anfitrión puede copiar un enlace público de solo lectura desde la sala. La pantalla usa una sesión invitada independiente y recibe el tablero, los eventos y los resultados públicos mediante la conexión WebSocket existente. [Alcance y decisiones](docs/roadmap.md#4-pantalla-compartida-para-proyector--03)
+
 ## 0.2.0 · Piloto local
 
 Entrega local identificada por el tag anotado `v0.2.0`. El usuario confirmó la instalación, compilación y ejecución locales, Codex en «Ask for approval» y el multijugador en dos perfiles independientes. [Estado y traspaso](PROGRESS.md)

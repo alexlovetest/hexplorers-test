@@ -12,9 +12,9 @@ import { botProfile } from '../../src/game/host';
 import { HASH_EVERY, RESYNC_BATCH_MAX, type GameRecord } from '../../src/net/protocol';
 import { isAction, type LogEntry } from './store';
 
-/** A viewer's key: its seat, or 'w' for the spectators (who share one view). */
-export type ViewKey = PlayerId | 'w';
-export const viewerOf = (k: ViewKey): Viewer => (k === 'w' ? null : k);
+/** Each seat has its own view; spectators and projectors each share a view. */
+export type ViewKey = PlayerId | 'w' | 'p';
+export const viewerOf = (k: ViewKey): Viewer => (typeof k === 'number' ? k : null);
 
 export interface BotSeat {
   memory: BotMemory;
@@ -37,6 +37,23 @@ export function seatView(state: GameState, viewer: Viewer): WireView {
   const w = wireView(state, viewer);
   delete (w as { rngKey?: string }).rngKey;
   return w;
+}
+
+function viewFor(state: GameState, k: ViewKey): WireView {
+  const view = seatView(state, viewerOf(k));
+  if (k === 'p') {
+    view.pending = [];
+    view.pendingDiscards = {};
+    view.stealCandidates = [];
+    view.trade = null;
+    view.undo = null;
+  }
+  return view;
+}
+
+export function tableEvents(events: readonly GameEvent[], k: ViewKey) {
+  const visible = eventsFor(events, viewerOf(k));
+  return k === 'p' ? visible.filter((e) => e.type !== 'tradeOffered' && e.type !== 'tradeResponded' && e.type !== 'tradeCountered' && e.type !== 'tradeCancelled') : visible;
 }
 
 /**
@@ -227,7 +244,7 @@ export class Table {
   /** Start keeping a viewer's view (it gets a snapshot first). */
   keep(k: ViewKey) {
     if (!this.views.has(k)) {
-      this.views.set(k, seatView(this.state, viewerOf(k)));
+      this.views.set(k, viewFor(this.state, k));
       this.rings.set(k, []);
     }
   }
@@ -243,8 +260,8 @@ export class Table {
     const seq = this.state.seq;
     for (const [k, prev] of this.views) {
       const viewer = viewerOf(k);
-      const next = seatView(this.state, viewer);
-      const rec: GameRecord = { seq, actor, a: actionFor(action, actor, viewer), e: eventsFor(events, viewer), p: diffView(prev, next) };
+      const next = viewFor(this.state, k);
+      const rec: GameRecord = { seq, actor, a: actionFor(action, actor, viewer), e: tableEvents(events, k), p: diffView(prev, next) };
       if (seq % HASH_EVERY === 0) rec.h = viewHash(next);
       this.views.set(k, next);
       const ring = this.rings.get(k)!;

@@ -95,7 +95,9 @@ export function followNotifications() {
     }
     const link = linkFrom(u);
     if (link) {
-      if (session.room?.code !== link.code) void session.join(link.code);
+      if (link.projector) {
+        if (session.room?.code !== link.code || !session.room.projector) void session.join(link.code, link);
+      } else if (session.room?.code !== link.code) void session.join(link.code);
       return;
     }
     if (u.searchParams.get('go') === '/multi' && useUI.getState().screen === 'title') useUI.getState().set({ goPage: { page: 'multi' } });
