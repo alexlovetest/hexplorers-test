@@ -1238,7 +1238,7 @@ function TitleScreen() {
             key="multi"
             id="multi"
             grown={from === 'main'}
-            title={way === 'host' ? 'Host a room' : way === 'join' ? 'Join a room' : tr("Multiplayer")}
+            title={way === 'host' ? tr('Host a room') : way === 'join' ? tr('Join a room') : tr("Multiplayer")}
             icon={ICONS.multi}
             // (From a chosen way, back is to the choice of ways; from there, to the menu.)
             back={way === 'choose' ? tr("Menu") : tr("Multiplayer")}

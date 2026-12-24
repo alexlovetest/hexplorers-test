@@ -9,7 +9,8 @@ import { lazy, Suspense, useEffect, useState } from 'react';
 import { sfx } from '../../audio/sfx';
 import type { PlayerColor } from '../../engine';
 import type { ServerConfig } from '../../net/protocol';
-import { fetchConfig } from '../../online/api';
+import { forgetIdentity, loadIdentity } from '../../online/identity';
+import { fetchConfig, revokeLocalGuest } from '../../online/api';
 import { PLAYER_PALETTE, PRESET_COLORS } from '../../render/board/pieces';
 import { AVATAR_CHOICES, AvatarFace, avatarName } from '../Avatar';
 import '../../styles/online.css';
@@ -38,6 +39,19 @@ export default function ProfilePage(p: ProfileProps) {
       live = false;
     };
   }, []);
+  const [signOut, setSignOut] = useState<'busy' | 'error' | 'done' | null>(null);
+  const guest = config?.localGuestsOnly ? loadIdentity() : null;
+  const endSession = async () => {
+    if (!guest || signOut === 'busy') return;
+    setSignOut('busy');
+    try {
+      await revokeLocalGuest(guest.token);
+      forgetIdentity();
+      setSignOut('done');
+    } catch {
+      setSignOut('error');
+    }
+  };
   const ownColour = p.color.startsWith('#') ? p.color : null;
   const shown = p.name.trim() || 'You';
   return (
@@ -52,7 +66,7 @@ export default function ProfilePage(p: ProfileProps) {
         </span>
       </div>
       <label>
-        Your name
+        {tr('Your name')}
         <input type="text" value={p.name} maxLength={18} autoComplete="nickname" onChange={(e) => p.onName(e.target.value)} />
       </label>
       <div className="field" role="group" aria-label={tr("Your picture")}>
@@ -77,7 +91,12 @@ export default function ProfilePage(p: ProfileProps) {
         </div>
       </div>
       <p className="page-note">{tr("You sail under this face alone and online.")}</p>
-      {config && (
+      {guest?.token.startsWith('xgl1.') && signOut !== 'done' && (
+        <button className="btn ghost" disabled={signOut === 'busy'} onClick={() => void endSession()}>{tr('End guest session')}</button>
+      )}
+      {signOut === 'error' && <p role="alert">{tr('Could not end the guest session. Try again.')}</p>}
+      {signOut === 'done' && <p role="status">{tr('Guest session ended.')}</p>}
+      {config && !config.localGuestsOnly && (
         <Suspense fallback={null}>
           <AccountSection config={config} name={p.name} color={p.color} avatar={p.avatar} leaveMenu={p.onLeave} />
         </Suspense>

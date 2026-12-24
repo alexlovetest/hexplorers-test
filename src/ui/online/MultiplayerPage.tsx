@@ -1,3 +1,4 @@
+import { useT } from '../../i18n';
 // The Multiplayer page's body (the menu's card grows into it, as Singleplayer's does): two ways
 // aboard, Host a room or Join with a code, each a step of its own, as the face you chose on the
 // Profile page. It loads with the rest of online play, as you lean towards its card. On a build
@@ -79,11 +80,12 @@ function FocusOnMount({ to }: { to: () => HTMLElement | null }) {
 
 /** A row of choices, as the singleplayer page draws them. */
 function Seg<T extends string | number>({ opts, value, on, label }: { opts: [T, string][]; value: T; on: (v: T) => void; label: string }) {
+  const tr = useT();
   return (
     <div className="seg" role="group" aria-label={label}>
       {opts.map(([k, text]) => (
         <button key={String(k)} type="button" className={value === k ? 'on' : ''} aria-pressed={value === k} onClick={() => (sfx.unlock(), sfx.play('click'), on(k))}>
-          {text}
+          {tr.copy(text)}
         </button>
       ))}
     </div>
@@ -91,6 +93,7 @@ function Seg<T extends string | number>({ opts, value, on, label }: { opts: [T, 
 }
 
 export default function MultiplayerPage(p: MultiplayerProps) {
+  const tr = useT();
   const [avail, setAvail] = useState<'checking' | true | Unavailable>('checking');
   const [config, setConfig] = useState<ServerConfig | null>(null);
   // (Each further section loads only once the page knows the server has it on.)
@@ -168,29 +171,29 @@ export default function MultiplayerPage(p: MultiplayerProps) {
             <path d="M74 44l3 6h22l3 -6zM87 44V16M87 18l11 22H87M87 23l-9 17h9" />
             <path d="M47 30q10 -8 20 0" className="dash" />
           </svg>
-          <p className="soon-lead">{avail === 'upgrade' ? 'A new version is out' : avail === 'error' ? 'The harbour is quiet' : 'No harbour here'}</p>
-          <p>{unavailableText(avail)}</p>
+          <p className="soon-lead">{tr(avail === 'upgrade' ? 'A new version is out' : avail === 'error' ? 'The harbour is quiet' : 'No harbour here')}</p>
+          <p>{tr.copy(unavailableText(avail))}</p>
         </div>
         <div className="title-actions">
           {avail === 'upgrade' ? (
             <button className="btn gold large" onClick={() => location.reload()}>
               <LineIcon name="refresh" size={20} />
-              Reload
+              {tr("Reload")}
             </button>
           ) : avail === 'error' ? (
             <>
               <button className="btn gold large" onClick={() => (press(), setAvail('checking'), setAsked((n) => n + 1))}>
                 <LineIcon name="refresh" size={20} />
-                Try again
+                {tr("Try again")}
               </button>
               <button className="btn ghost large" onClick={p.onSolo}>
-                Play singleplayer
+                {tr("Play singleplayer")}
               </button>
             </>
           ) : (
             <button className="btn gold large" onClick={p.onSolo}>
               <LineIcon name="compass" size={20} />
-              Play singleplayer
+              {tr("Play singleplayer")}
             </button>
           )}
         </div>
@@ -206,14 +209,14 @@ export default function MultiplayerPage(p: MultiplayerProps) {
             {/* (Your picture, colour and account are the Profile page's: here, who you'll be, and a way there.) */}
             <SailingAs name={p.name} color={p.color} avatar={p.avatar} onChange={() => p.onProfile()} />
             <FocusOnMount to={() => came.current && wayBtn[came.current].current} />
-            <div className="online-ways" role="group" aria-label="Ways aboard">
+            <div className="online-ways" role="group" aria-label={tr("Ways aboard")}>
               <button ref={wayBtn.host} type="button" className="online-way-card primary" onClick={() => choose('host')}>
                 <span className="menu-seal">
                   <LineIcon name="ship" size={22} />
                 </span>
                 <span className="menu-text">
-                  <span className="menu-label">Host a room</span>
-                  <span className="menu-note">Set the table, then share its link</span>
+                  <span className="menu-label">{tr("Host a room")}</span>
+                  <span className="menu-note">{tr("Set the table, then share its link")}</span>
                 </span>
                 <span className="menu-chevron" aria-hidden>
                   <LineIcon name="next" size={18} />
@@ -224,8 +227,8 @@ export default function MultiplayerPage(p: MultiplayerProps) {
                   <LineIcon name="link" size={22} />
                 </span>
                 <span className="menu-text">
-                  <span className="menu-label">Join with a code</span>
-                  <span className="menu-note">The six letters and numbers a host shares</span>
+                  <span className="menu-label">{tr("Join with a code")}</span>
+                  <span className="menu-note">{tr("The six letters and numbers a host shares")}</span>
                 </span>
                 <span className="menu-chevron" aria-hidden>
                   <LineIcon name="next" size={18} />
@@ -248,14 +251,14 @@ export default function MultiplayerPage(p: MultiplayerProps) {
           <motion.div key="join" className="online-step" {...STEP}>
             <form
               className="online-join"
-              aria-label="Join a room"
+              aria-label={tr("Join a room")}
               onSubmit={(e) => {
                 e.preventDefault();
                 void join();
               }}
             >
               <label className="field-label" htmlFor="room-code">
-                Room code
+                {tr("Room code")}
               </label>
               <div className="code-row">
                 <input
@@ -277,33 +280,33 @@ export default function MultiplayerPage(p: MultiplayerProps) {
                 />
                 <FocusOnMount to={() => codeBox.current} />
                 <button className="btn gold" type="submit" aria-disabled={!ready || !isCode(code) || busy !== null}>
-                  <Morph>{busy === 'join' ? 'Boarding…' : 'Join'}</Morph>
+                  <Morph>{tr(busy === 'join' ? 'Boarding…' : 'Join')}</Morph>
                   <LineIcon name="arrowRight" size={18} />
                 </button>
               </div>
               <p id="room-code-note" className="page-note start">
-                Six letters and numbers, from the host’s link or screen.
+                {tr("Six letters and numbers, from the host’s link or screen.")}
               </p>
               <button className="link-btn" type="button" disabled={!ready || !isCode(code) || busy !== null} onClick={() => void join(true)}>
                 <LineIcon name="eye" size={16} />
-                Watch from the quay instead
+                {tr("Watch from the quay instead")}
               </button>
             </form>
           </motion.div>
         )}
 
         {p.way === 'host' && (
-          <motion.div key="host" ref={stepBox} tabIndex={-1} className="online-step" aria-label="Host a room" {...STEP}>
+          <motion.div key="host" ref={stepBox} tabIndex={-1} className="online-step" aria-label={tr("Host a room")}  {...STEP}>
             <FocusOnMount to={() => stepBox.current} />
-            <div className="field" role="group" aria-label="Players">
-              <span className="field-label">Players</span>
-              <Seg<PlayerCount> label="Players" opts={[[3, '3'], [4, '4'], [5, '5'], [6, '6']]} value={p.players} on={p.onPlayers} />
+            <div className="field" role="group" aria-label={tr("Players")}>
+              <span className="field-label">{tr("Players")}</span>
+              <Seg<PlayerCount> label={tr("Players")} opts={[[3, '3'], [4, '4'], [5, '5'], [6, '6']]} value={p.players} on={p.onPlayers} />
             </div>
-            <div className="field" role="group" aria-label="Expansions">
-              <span className="field-label">Expansions</span>
+            <div className="field" role="group" aria-label={tr("Expansions")}>
+              <span className="field-label">{tr("Expansions")}</span>
               <div className="chips">
                 <button className={p.preset === null ? 'on' : ''} aria-pressed={p.preset === null} onClick={() => (press(), p.onPreset(null))}>
-                  Base game
+                  {tr("Base game")}
                 </button>
                 {PRESETS.map((x) => (
                   <button key={x.id} className={`tip ${p.preset === x.id ? 'on' : ''}`} data-tip={x.blurb} aria-pressed={p.preset === x.id} onClick={() => (press(), p.onPreset(x.id))}>
@@ -317,15 +320,15 @@ export default function MultiplayerPage(p: MultiplayerProps) {
                 )}
               </div>
             </div>
-            <div className="field" role="group" aria-label="Turn clock">
-              <span className="field-label">Turn clock</span>
-              <Seg<TimerPreset> label="Turn clock" opts={TIMERS} value={timer} on={setTimer} />
+            <div className="field" role="group" aria-label={tr("Turn clock")}>
+              <span className="field-label">{tr("Turn clock")}</span>
+              <Seg<TimerPreset> label={tr("Turn clock")} opts={TIMERS} value={timer} on={setTimer} />
             </div>
-            <p className="page-note">Seats nobody takes are sailed by the crew. Everything else can be changed in the harbour.</p>
+            <p className="page-note">{tr("Seats nobody takes are sailed by the crew. Everything else can be changed in the harbour.")}</p>
             <div className="title-actions">
               <button className="btn gold large" onClick={() => void host()} aria-disabled={!ready || busy !== null}>
                 <LineIcon name="ship" size={20} />
-                <Morph>{busy === 'host' ? 'Opening the room…' : 'Open the room'}</Morph>
+                <Morph>{tr(busy === 'host' ? 'Opening the room…' : 'Open the room')}</Morph>
               </button>
             </div>
           </motion.div>
@@ -333,12 +336,12 @@ export default function MultiplayerPage(p: MultiplayerProps) {
       </AnimatePresence>
       {avail === 'checking' && p.way !== 'choose' && (
         <p className="page-note" role="status">
-          Looking for the harbour…
+          {tr("Looking for the harbour…")}
         </p>
       )}
       {error && (
         <p className="page-note bad" role="alert">
-          {error}
+          {tr.copy(error)}
         </p>
       )}
     </div>

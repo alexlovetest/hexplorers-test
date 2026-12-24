@@ -1,3 +1,4 @@
+import { useT } from '../../i18n';
 // The harbour: an online room before it sets sail. A wide card over the sea: the code to pass on
 // along its top; the crew on the left (the seats, and under them your own name, picture and
 // colour, or the way aboard); the voyage on the right (the host's settings, or the same read out
@@ -15,6 +16,7 @@ import type { BotDifficulty } from '../../engine/ai';
 import { DIFFICULTY_BLURBS } from '../../engine/ai/profiles';
 import { PRESETS, mixOf } from '../../engine/presets';
 import { QUICK_TALK, type ChatLine, type RoomInfo, type RoomSettings, type SeatInfo, type TimerPreset } from '../../net/protocol';
+import { fetchConfig } from '../../online/api';
 import { lineText } from '../../online/client';
 import { loadProfile, saveProfile, type Profile } from '../../online/identity';
 import { roomUrl, spacedCode } from '../../online/links';
@@ -47,11 +49,12 @@ const TIMER_NAMES: Record<TimerPreset, string> = { relaxed: 'Relaxed clock', sta
 const paint = (c: string) => (PLAYER_PALETTE[c as PlayerColor]?.ui ?? (/^#[0-9a-f]{6}$/i.test(c) ? c : '#8a7a62'));
 
 function Seg<T extends string | number | boolean>({ opts, value, on, label, disabled, disabledOf }: { opts: [T, string][]; value: T; on: (v: T) => void; label: string; disabled?: boolean; disabledOf?: (v: T) => boolean }) {
+  const tr = useT();
   return (
     <div className={`seg${disabled ? ' disabled' : ''}`} role="group" aria-label={label}>
       {opts.map(([k, text]) => (
         <button key={String(k)} type="button" disabled={disabled || disabledOf?.(k)} className={value === k ? 'on' : ''} aria-pressed={value === k} onClick={() => (press(), on(k))}>
-          {text}
+          {tr.copy(text)}
         </button>
       ))}
     </div>
@@ -59,6 +62,15 @@ function Seg<T extends string | number | boolean>({ opts, value, on, label, disa
 }
 
 export default function Harbour() {
+  const tr = useT();
+  const [local, setLocal] = useState(false);
+  useEffect(() => {
+    let live = true;
+    void fetchConfig().then((result) => {
+      if (live && result.ok) setLocal(result.config.localGuestsOnly === true);
+    });
+    return () => { live = false; };
+  }, []);
   const code = useOnline((s) => s.code);
   const room = useOnline((s) => s.room);
   const you = useOnline((s) => s.you);
@@ -113,7 +125,7 @@ export default function Harbour() {
   const card = (body: React.ReactNode, wide = false) => (
     <motion.section
       className={`harbour title-card parchment menu-page${wide ? ' wide' : ''}`}
-      aria-label="Harbour"
+      aria-label={tr("Harbour")}
       style={{ ['--pc' as string]: pc }}
       initial={{ opacity: 0, y: 16 }}
       animate={{ opacity: 1, y: 0 }}
@@ -123,14 +135,14 @@ export default function Harbour() {
       <div className="page-head">
         <button className={`back-btn${leaving ? ' armed' : ''}`} onClick={leave} aria-live="polite">
           <LineIcon name="back" size={18} />
-          <Morph>{leaving ? 'Leave? Your seat opens' : 'Leave'}</Morph>
+          <Morph>{tr(leaving ? 'Leave? Your seat opens' : 'Leave')}</Morph>
         </button>
         <span className="menu-seal">
           <LineIcon name="crew" size={22} />
         </span>
         <h2>
-          Harbour
-          {room && <small className="harbour-whose">{hostLine(room, host)}</small>}
+          {tr("Harbour")}
+          {room && <small className="harbour-whose">{hostLine(room, host, tr)}</small>}
         </h2>
         <LinkPill inline />
       </div>
@@ -142,25 +154,25 @@ export default function Harbour() {
       <div className="title-screen harbour-screen">
         {card(
           <div className="soon">
-            <p className="soon-lead">{upgrade ? 'A new version is out' : 'Not this time'}</p>
-            <p>{upgrade ? 'Reload the page to come aboard with the new version.' : closedWhy}</p>
+            <p className="soon-lead">{tr(upgrade ? 'A new version is out' : 'Not this time')}</p>
+            <p>{upgrade ? tr('Reload the page to come aboard with the new version.') : tr.copy(closedWhy ?? '')}</p>
             <div className="title-actions">
               {upgrade ? (
                 <button className="btn gold large" onClick={() => location.reload()}>
                   <LineIcon name="refresh" size={20} />
-                  Reload
+                  {tr("Reload")}
                 </button>
               ) : (
                 <>
                   {rejoin && code && (
                     <button className="btn gold large" onClick={() => (press(), void session.join(code))}>
                       <LineIcon name="play" size={20} />
-                      Play in this tab
+                      {tr("Play in this tab")}
                     </button>
                   )}
                   <button className={`btn ${rejoin ? 'ghost' : 'gold'} large`} onClick={() => (press(), session.leaveRoom())}>
                     <LineIcon name="home" size={20} />
-                    Back to title
+                    {tr("Back to title")}
                   </button>
                 </>
               )}
@@ -175,16 +187,16 @@ export default function Harbour() {
       <div className="title-screen harbour-screen">
         {card(
           <div className="soon twin-choice">
-            <p className="soon-lead">You’re aboard in another tab</p>
-            <p>This browser is already in this harbour, in another tab. Play here instead, or come aboard as another player (a guest of this tab’s own: handy for trying it out on one computer).</p>
+            <p className="soon-lead">{tr("You’re aboard in another tab")}</p>
+            <p>{tr("This browser is already in this harbour, in another tab. Play here instead, or come aboard as another player (a guest of this tab’s own: handy for trying it out on one computer).")}</p>
             <div className="title-actions">
               <button className="btn gold large" onClick={() => (press(), void session.room?.choose('here'))}>
                 <LineIcon name="play" size={20} />
-                Play in this tab
+                {tr("Play in this tab")}
               </button>
               <button className="btn ghost large" onClick={() => (press(), void session.room?.choose('another'))}>
                 <LineIcon name="userPlus" size={20} />
-                Join as another player
+                {tr("Join as another player")}
               </button>
             </div>
           </div>,
@@ -197,7 +209,7 @@ export default function Harbour() {
       <div className="title-screen harbour-screen">
         {card(
           <p className="page-note harbour-wait" role="status">
-            {link === 'offline' ? 'Waiting for the network…' : 'Rowing out to the harbour…'}
+            {tr(link === 'offline' ? 'Waiting for the network…' : 'Rowing out to the harbour…')}
           </p>,
         )}
       </div>
@@ -216,22 +228,22 @@ export default function Harbour() {
     <div className="title-screen harbour-screen">
       {card(
         <>
-          <Invite code={code} url={url} watchUrl={room.settings.spectators === 'link' ? roomUrl(code, true) : null} spectators={room.spectators} onQr={() => setQr({ url, title: 'Point a camera here to come aboard' })} />
+          <Invite code={code} url={url} watchUrl={room.settings.spectators === 'link' ? roomUrl(code, true) : null} spectators={room.spectators} local={local} onQr={() => setQr({ url, title: 'Point a camera here to come aboard' })} />
           <div className="harbour-grid">
             <section className="harbour-col" aria-labelledby="harbour-crew">
               <h3 id="harbour-crew" className="harbour-h">
                 Crew{' '}
                 <small>
-                  <Morph>{`${aboard === 1 ? '1 person' : `${aboard} people`} aboard · ${seats.length} seats`}</Morph>
+                  <Morph>{`${tr.format('peopleAboard', { count: aboard })} · ${tr.format('seatCount', { count: seats.length })}`}</Morph>
                 </small>
               </h3>
               {!me && !watch && open && <ComeAboard profile={profile} onProfile={keep} onClaim={() => claim(open.seat)} />}
-              <ul className={`seats${seats.length >= 5 ? ' many' : ''}`} aria-label="Seats">
+              <ul className={`seats${seats.length >= 5 ? ' many' : ''}`} aria-label={tr("Seats")}>
                 {seats.map((s) => (
-                  <SeatCard key={s.seat} seat={s} mine={me?.seat === s.seat} host={hosting} canClaim={!me && !watch} isHostSeat={room.host === String(s.seat) || (!!s.user && room.host === s.user)} onClaim={() => claim(s.seat)} difficulty={room.settings.botDifficulty} />
+                  <SeatCard key={s.seat} seat={s} mine={me?.seat === s.seat} local={local} host={hosting} canClaim={!me && !watch} isHostSeat={room.host === String(s.seat) || (!!s.user && room.host === s.user)} onClaim={() => claim(s.seat)} difficulty={room.settings.botDifficulty} />
                 ))}
               </ul>
-              {!me && (watch || !open) && <p className="page-note">{watch ? 'You’re watching from the quay.' : 'Every seat is taken: you can watch from the quay.'}</p>}
+              {!me && (watch || !open) && <p className="page-note">{tr(watch ? 'You’re watching from the quay.' : 'Every seat is taken: you can watch from the quay.')}</p>}
               {me && (
                 <MySeat
                   seat={me}
@@ -248,10 +260,10 @@ export default function Harbour() {
               <h3 id="harbour-voyage" className="harbour-h">
                 Voyage{' '}
                 <small>
-                  <Morph>{hosting ? 'yours to set' : 'the host sets it'}</Morph>
+                  <Morph>{tr(hosting ? 'yours to set' : 'the host sets it')}</Morph>
                 </small>
               </h3>
-              {hosting ? <HostSettings settings={room.settings} people={aboard} /> : <VoyageSummary settings={room.settings} />}
+              {hosting ? <HostSettings settings={room.settings} people={aboard} local={local} /> : <VoyageSummary settings={room.settings} />}
               <HarbourChat seats={seats} freeChat={room.settings.freeChat} mine={me?.seat ?? null} />
             </section>
           </div>
@@ -267,10 +279,10 @@ export default function Harbour() {
 }
 
 /** Whose harbour this is, under its name. */
-function hostLine(room: RoomInfo, host: boolean): string {
-  if (host) return 'You’re the host';
+function hostLine(room: RoomInfo, host: boolean, tr: ReturnType<typeof useT>): string {
+  if (host) return tr('You’re the host');
   const h = room.seats.find((s) => s.kind === 'human' && (room.host === s.user || room.host === String(s.seat)));
-  return h ? `${h.name}’s voyage` : '';
+  return h ? tr.format('hostVoyage', { name: h.name }) : '';
 }
 
 /**
@@ -278,6 +290,7 @@ function hostLine(room: RoomInfo, host: boolean): string {
  * the one thing for you to do about it (Set sail for the host, Ready for the others).
  */
 function HarbourBar({ seats, settings, hostName, hosting, playing, watch }: { seats: SeatInfo[]; settings: RoomSettings; hostName: string | null; hosting: boolean; playing: boolean; watch: boolean }) {
+  const tr = useT();
   const me = useOnline(mySeat);
   const host = useOnline(amHost);
   const room = useOnline((s) => s.room);
@@ -296,19 +309,21 @@ function HarbourBar({ seats, settings, hostName, hosting, playing, watch }: { se
   const blocked = unfilled > 0 && !settings.botsFill;
   const needsConfirm = waiting.length > 0 || (offline.length > 0 && settings.botsFill);
   const unready = [...waiting, ...offline];
-  const names = (xs: SeatInfo[]) => (xs.length === 1 ? xs[0].name : xs.length === 2 ? `${xs[0].name} and ${xs[1].name}` : `${xs.length} people`);
+  const names = (xs: SeatInfo[]) => xs.length <= 2
+    ? new Intl.ListFormat(tr.language).format(xs.map((seat) => seat.name))
+    : tr.format('peopleCount', { count: xs.length });
   let status: string;
   if (playing) status = 'Setting sail: the island is rising…';
   else if (watch) status = 'You’re watching from the quay. The voyage starts when the host sets sail.';
   else if (hosting) {
     status =
-      blocked ? `${unfilled === 1 ? 'A seat is' : `${unfilled} seats are`} still open, and you’ve set empty seats to stay empty.`
-      : waiting.length ? `Waiting for ${names(waiting)} to be ready. You can set sail anyway.`
-      : offline.length ? `Waiting for ${names(offline)} to come aboard. Setting sail now lets the crew sail their ${offline.length === 1 ? 'seat' : 'seats'}.`
+      blocked ? tr.format('openSeatsBlocked', { count: unfilled })
+      : waiting.length ? tr.format('waitingReady', { names: names(waiting) })
+      : offline.length ? tr.format('waitingOffline', { names: names(offline) })
       : others.length ? 'Everyone’s ready. Set sail when you like.'
-      : open ? `Invite people with the code, or set sail now: the crew sails ${open === 1 ? 'the empty seat' : 'the empty seats'}.`
+      : open ? tr.format('openSeatsWithBots', { count: open })
       : 'Set sail when you like.';
-  } else if (me) status = me.ready ? `You’re ready. Waiting for ${hostName ?? 'the host'} to set sail.` : 'Say you’re ready when you are.';
+  } else if (me) status = me.ready ? tr.format('waitingHost', { name: hostName ?? tr('the host') }) : 'Say you’re ready when you are.';
   else status = 'Take a seat to play.';
   const start = () => {
     press();
@@ -319,20 +334,20 @@ function HarbourBar({ seats, settings, hostName, hosting, playing, watch }: { se
   return (
     <div className="title-actions harbour-actions harbour-bar">
       <p className="harbour-status" role="status" aria-live="polite">
-        {status}
+        {tr.copy(status)}
       </p>
       {/* (The host's Set sail is their word: only the others say they're ready.) */}
       {me && !playing && me.kind === 'human' && !host && (
         <button className={`btn ${me.ready ? 'ghost' : 'gold'} large harbour-go`} aria-pressed={!!me.ready} onClick={() => (press(), session.room?.ready(!me.ready))}>
           {/* (Ready, the button is the way back: no tick on it, so the tick stays the seat's word for ready.) */}
           {!me.ready && <LineIcon name="check" size={20} />}
-          <Morph>{me.ready ? 'Not ready yet' : 'I’m ready'}</Morph>
+          <Morph>{tr(me.ready ? 'Not ready yet' : 'I’m ready')}</Morph>
         </button>
       )}
       {hosting && !playing && (
         <button className={`btn gold large harbour-go${armed ? ' armed' : ''}`} onClick={start} aria-disabled={blocked} disabled={blocked}>
           <LineIcon name="ship" size={20} />
-          <Morph>{armed ? (waiting.length ? `Sail without ${names(waiting)} ready?` : `Sail without ${names(unready)}?`) : 'Set sail'}</Morph>
+          <Morph>{armed ? tr.format('startWithout', { names: names(unready) }) : tr('Set sail')}</Morph>
         </button>
       )}
     </div>
@@ -341,6 +356,7 @@ function HarbourBar({ seats, settings, hostName, hosting, playing, watch }: { se
 
 /** The voyage as the host set it, for everyone else: the same things the host's settings show, read-only. */
 function VoyageSummary({ settings: s }: { settings: RoomSettings }) {
+  const tr = useT();
   const preset = PRESETS.find((p) => p.id === s.preset);
   const rows: [string, string][] = [
     ['Expansions', preset?.name ?? (s.modules.length ? `${s.modules.length} expansions` : 'Base game')],
@@ -358,10 +374,10 @@ function VoyageSummary({ settings: s }: { settings: RoomSettings }) {
     <dl className="voyage-summary">
       {rows.map(([k, v]) => (
         <div key={k}>
-          <dt>{k}</dt>
+          <dt>{tr.copy(k)}</dt>
           {/* (A value the host just changed morphs into the new one, so the change is seen without a flash.) */}
           <dd>
-            <Morph>{v}</Morph>
+            <Morph>{tr.copy(v)}</Morph>
           </dd>
         </div>
       ))}
@@ -370,11 +386,12 @@ function VoyageSummary({ settings: s }: { settings: RoomSettings }) {
 }
 
 /** The room's code and the ways to pass it on (and, where the room lets anyone watch, the link to watch). */
-function Invite({ code, url, watchUrl, spectators, onQr }: { code: string; url: string; watchUrl: string | null; spectators: number; onQr: () => void }) {
+function Invite({ code, url, watchUrl, spectators, local, onQr }: { code: string; url: string; watchUrl: string | null; spectators: number; local: boolean; onQr: () => void }) {
+  const tr = useT();
   const [copied, setCopied] = useState<null | 'join' | 'watch'>(null);
   const copyTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => () => void (copyTimer.current && clearTimeout(copyTimer.current)), []);
-  const canShare = typeof navigator !== 'undefined' && typeof navigator.share === 'function';
+  const canShare = !local && typeof navigator !== 'undefined' && typeof navigator.share === 'function';
   const copy = async (which: 'join' | 'watch', link: string) => {
     press();
     try {
@@ -384,7 +401,7 @@ function Invite({ code, url, watchUrl, spectators, onQr }: { code: string; url: 
       copyTimer.current = setTimeout(() => setCopied(null), 2000);
     } catch {
       // (No clipboard here: the link is selected to copy by hand.)
-      window.prompt('Copy this link', link);
+      window.prompt(tr('Copy this link'), link);
     }
   };
   const share = async (link: string, text: string) => {
@@ -396,35 +413,37 @@ function Invite({ code, url, watchUrl, spectators, onQr }: { code: string; url: 
       /* (cancelled) */
     }
   };
+  const watchLabel = copied === 'watch' ? tr('Watch link copied') : tr('Copy the link to watch');
+  const watchTitle = spectators > 0 && copied !== 'watch' ? `${watchLabel} · ${tr.format('watcherCount', { count: spectators })}` : watchLabel;
   return (
     <div className="invite">
       <div className="invite-code">
-        <span className="invite-label">Room code</span>
-        <b className="room-code" aria-label={`Room code ${code.split('').join(' ')}`}>
+        <span className="invite-label">{tr("Room code")}</span>
+        <b className="room-code" aria-label={tr.format('roomCodeLabel', { code: code.split('').join(' ') })}>
           {spacedCode(code)}
         </b>
       </div>
       {/* (One quiet group: Set sail or I'm ready is the harbour's one gold button. The familiar ways,
           the QR code and the watchers' link, are icons with their names in a tip.) */}
-      <div className="invite-actions" role="group" aria-label="Pass the code on">
+      <div className="invite-actions" role="group" aria-label={tr("Pass the code on")}>
         {canShare && (
-          <button className="btn ghost small" onClick={() => void share(url, `Come aboard my island in Hexplorers: ${spacedCode(code)}`)}>
+          <button className="btn ghost small" onClick={() => void share(url, tr.format('shareRoom', { code: spacedCode(code) }))}>
             <LineIcon name="share" size={16} />
-            Share invite
+            {tr("Share invite")}
           </button>
         )}
         <button className={`btn ghost small invite-copy${copied === 'join' ? ' copied' : ''}`} onClick={() => void copy('join', url)} aria-live="polite">
           <LineIcon name={copied === 'join' ? 'check' : 'copy'} size={16} />
-          <Morph>{copied === 'join' ? 'Link copied' : canShare ? 'Copy link' : 'Copy invite link'}</Morph>
+          <Morph>{tr(copied === 'join' ? 'Link copied' : canShare ? 'Copy link' : 'Copy invite link')}</Morph>
         </button>
-        <button className="icon-btn tip" data-tip="QR code" aria-label="Show a QR code to scan" onClick={() => (press(), onQr())}>
+        <button className="icon-btn tip" data-tip={tr("QR code")} aria-label={tr("Show a QR code to scan")} onClick={() => (press(), onQr())}>
           <LineIcon name="qr" size={18} />
         </button>
         {watchUrl && (
           <button
             className={`icon-btn tip invite-watch${copied === 'watch' ? ' copied' : ''}`}
-            data-tip={copied === 'watch' ? 'Watch link copied' : spectators > 0 ? `Copy the link to watch · ${spectators} watching` : 'Copy the link to watch'}
-            aria-label={copied === 'watch' ? 'Watch link copied' : `Copy the link to watch${spectators > 0 ? `: ${spectators} watching` : ''}`}
+            data-tip={watchTitle}
+            aria-label={watchTitle}
             onClick={() => void copy('watch', watchUrl)}
           >
             <LineIcon name={copied === 'watch' ? 'check' : 'eye'} size={18} />
@@ -435,11 +454,9 @@ function Invite({ code, url, watchUrl, spectators, onQr }: { code: string; url: 
             )}
           </button>
         )}
-        <Suspense fallback={null}>
-          <InviteFriend code={code} />
-        </Suspense>
+        {!local && <Suspense fallback={null}><InviteFriend code={code} /></Suspense>}
         <span className="sr-only" role="status">
-          {copied === 'watch' ? 'Watch link copied' : ''}
+          {copied === 'watch' ? watchLabel : ''}
         </span>
       </div>
     </div>
@@ -447,7 +464,8 @@ function Invite({ code, url, watchUrl, spectators, onQr }: { code: string; url: 
 }
 
 /** A seat: who's in it (or that it's open), whether they're ready and here, and what the host can do with it. */
-function SeatCard({ seat: s, mine, host, canClaim, isHostSeat, onClaim, difficulty }: { seat: SeatInfo; mine: boolean; host: boolean; canClaim: boolean; isHostSeat: boolean; onClaim: () => void; difficulty: BotDifficulty }) {
+function SeatCard({ seat: s, mine, host, canClaim, isHostSeat, onClaim, difficulty, local }: { seat: SeatInfo; mine: boolean; host: boolean; canClaim: boolean; isHostSeat: boolean; onClaim: () => void; difficulty: BotDifficulty; local: boolean }) {
+  const tr = useT();
   // Removing someone asks once, in the menu: the item says so, and a second press removes them.
   const [armed, setArmed] = useState(false);
   useEffect(() => {
@@ -475,48 +493,48 @@ function SeatCard({ seat: s, mine, host, canClaim, isHostSeat, onClaim, difficul
     !host || mine ? []
     : s.kind === 'bot' ?
       [
-        ...DIFFICULTIES.map(([d, name]): MenuItem => ({ key: d, label: name, checked: level === d, on: () => room()?.seatBot(s.seat, d) })),
-        { key: 'open', label: 'Open this seat', icon: 'minus', on: () => (room()?.seatBot(s.seat, null), keepFocus()), divide: true },
+        ...DIFFICULTIES.map(([d, name]): MenuItem => ({ key: d, label: tr.copy(name), checked: level === d, on: () => room()?.seatBot(s.seat, d) })),
+        { key: 'open', label: tr('Open this seat'), icon: 'minus', on: () => (room()?.seatBot(s.seat, null), keepFocus()), divide: true },
       ]
     : s.kind === 'human' ?
       [
-        { key: 'host', label: 'Make host', icon: 'crown', on: () => room()?.transfer(s.seat) },
-        { key: 'kick', label: armed ? `Remove ${s.name}? Press again` : 'Remove from the harbour', icon: 'exit', armed, keep: !armed, on: () => (armed ? (room()?.kick(s.seat), setArmed(false), keepFocus()) : setArmed(true)) },
-        ...(s.user ? [{ key: 'safety', label: 'Profile, block or report', icon: 'user', divide: true, on: () => safety.current?.querySelector<HTMLButtonElement>('.seat-menu-btn')?.click() } satisfies MenuItem] : []),
+        { key: 'host', label: tr('Make host'), icon: 'crown', on: () => room()?.transfer(s.seat) },
+        { key: 'kick', label: armed ? tr.format('removePlayerConfirm', { name: s.name }) : tr('Remove from the harbour'), icon: 'exit', armed, keep: !armed, on: () => (armed ? (room()?.kick(s.seat), setArmed(false), keepFocus()) : setArmed(true)) },
+        ...(!local && s.user ? [{ key: 'safety', label: tr('Profile, block or report'), icon: 'user', divide: true, on: () => safety.current?.querySelector<HTMLButtonElement>('.seat-menu-btn')?.click() } satisfies MenuItem] : []),
       ]
     : [];
   return (
     <li ref={card} tabIndex={-1} className={`seat-card ${s.kind}${mine ? ' mine' : ''}${ready ? ' ready' : ''}`} style={{ ['--pc' as string]: s.kind === 'open' ? 'transparent' : paint(s.color) }}>
       <span className="seat-face">
         {s.kind === 'open' ? <span className="face open-face" aria-hidden /> : <AvatarFace code={s.avatar ?? -1} name={s.name} color={(PLAYER_PALETTE[s.color as PlayerColor] ? s.color : 'red') as PlayerColor} />}
-        {s.kind === 'human' && <i className={`presence ${s.online === false ? 'off' : 'on'}`} aria-label={s.online === false ? 'Not connected' : 'Connected'} />}
+        {s.kind === 'human' && <i className={`presence ${s.online === false ? 'off' : 'on'}`} aria-label={tr(s.online === false ? 'Not connected' : 'Connected')} />}
       </span>
       <span className="seat-text">
         <b>
-          <span className="seat-name">{s.kind === 'open' ? 'Open seat' : s.name}</span>
-          {mine && <span className="you-tag">you</span>}
-          {isHostSeat && <span className="host-tag">host</span>}
+          <span className="seat-name">{s.kind === 'open' ? tr('Open seat') : s.name}</span>
+          {mine && <span className="you-tag">{tr("you")}</span>}
+          {isHostSeat && <span className="host-tag">{tr("host")}</span>}
         </b>
         <small>
           {ready && s.kind === 'human' && s.online !== false && <LineIcon name="check" size={14} />}
-          <Morph>{status}</Morph>
+          <Morph>{tr.copy(status)}</Morph>
         </small>
         {s.kind === 'human' && <SeatStanding tier={s.tier} rating={s.rating} reliability={s.reliability} />}
       </span>
       <span className="seat-actions">
         {s.kind === 'open' && canClaim && (
           <button className="btn ghost small" onClick={onClaim}>
-            Take seat
+            {tr("Take seat")}
           </button>
         )}
         {s.kind === 'open' && host && (
-          <button className="btn ghost small" onClick={() => (press(), room()?.seatBot(s.seat, difficulty))} aria-label="Add crew to this seat">
+          <button className="btn ghost small" onClick={() => (press(), room()?.seatBot(s.seat, difficulty))} aria-label={tr("Add crew to this seat")}>
             <LineIcon name="bot" size={16} />
-            Add crew
+            {tr("Add crew")}
           </button>
         )}
         {items.length > 0 && <MoreMenu label={s.kind === 'bot' ? `${s.name}: crew difficulty, or open the seat` : `${s.name}: make host, remove, profile`} items={items} onClose={() => setArmed(false)} />}
-        {s.kind === 'human' && !mine && (
+        {!local && s.kind === 'human' && !mine && (
           <span ref={safety} className={items.length > 0 ? 'seat-safety hidden' : 'seat-safety'}>
             <Suspense fallback={null}>
               <SeatMenu seat={s} />
@@ -610,6 +628,7 @@ function MoreMenu({ label, items, onClose }: { label: string; items: MenuItem[];
 
 /** Taking a seat: the name and face you'll have at the table, chosen right here. */
 function ComeAboard({ profile, onProfile, onClaim }: { profile: Profile; onProfile: (p: Profile) => void; onClaim: () => void }) {
+  const tr = useT();
   return (
     <div className="come-aboard" style={{ ['--pc' as string]: paint(profile.color) }}>
       <div className="come-aboard-row">
@@ -617,11 +636,11 @@ function ComeAboard({ profile, onProfile, onClaim }: { profile: Profile; onProfi
           <AvatarFace code={profile.avatar} name={profile.name.trim() || '?'} color={faceColor(profile.color)} />
         </span>
         <label>
-          Your name
+          {tr('Your name')}
           <input type="text" value={profile.name} maxLength={18} autoComplete="nickname" onChange={(e) => onProfile({ ...profile, name: e.target.value })} onKeyDown={(e) => e.key === 'Enter' && profile.name.trim() && onClaim()} />
         </label>
         <button className="btn gold" onClick={onClaim} disabled={!profile.name.trim()}>
-          Take a seat
+          {tr('Take a seat')}
         </button>
       </div>
       <FacePicker profile={profile} onPick={(avatar) => onProfile({ ...profile, avatar })} />
@@ -634,9 +653,10 @@ const faceColor = (c: string) => (PLAYER_PALETTE[c as PlayerColor] ? c : 'red') 
 
 /** The faces to choose from: your initial, the crew's portraits and the crests. */
 function FacePicker({ profile, onPick }: { profile: Profile; onPick: (a: number) => void }) {
+  const tr = useT();
   return (
-    <div className="field" role="group" aria-label="Your picture">
-      <span className="field-label">Your picture</span>
+    <div className="field" role="group" aria-label={tr('Your picture')}>
+      <span className="field-label">{tr('Your picture')}</span>
       <div className="avatar-choices compact">
         {AVATAR_CHOICES.map((a) => (
           <button key={a} className={`avatar-choice tip ${profile.avatar === a ? 'on' : ''}`} data-tip={avatarName(a)} aria-label={avatarName(a)} aria-pressed={profile.avatar === a} onClick={() => (press(), onPick(a))}>
@@ -650,6 +670,7 @@ function FacePicker({ profile, onPick }: { profile: Profile; onPick: (a: number)
 
 /** Your own seat: your name, picture and colour (changed at once, for everyone), leaving it, and moving it to another device. */
 function MySeat({ seat, profile, onProfile, onHandoff }: { seat: SeatInfo; profile: Profile; onProfile: (p: Profile) => void; onHandoff: (url: string) => void }) {
+  const tr = useT();
   const handoff = useOnline((s) => s.handoff);
   const code = useOnline((s) => s.code);
   const asked = useRef(false);
@@ -676,22 +697,22 @@ function MySeat({ seat, profile, onProfile, onHandoff }: { seat: SeatInfo; profi
   return (
     <div className="my-seat">
       <label className="my-name">
-        Your name
+        {tr('Your name')}
         <input type="text" value={name} maxLength={18} autoComplete="nickname" onChange={(e) => setName(e.target.value)} onBlur={rename} onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()} />
       </label>
       <FacePicker profile={face} onPick={(avatar) => onProfile({ ...face, avatar })} />
-      <div className="field" role="group" aria-label="Your colour">
-        <span className="field-label">Your colour</span>
+      <div className="field" role="group" aria-label={tr('Your colour')}>
+        <span className="field-label">{tr('Your colour')}</span>
         <div className="swatches">
           {PRESET_COLORS.map((c) => (
-            <button key={c.id} className={`swatch tip ${seat.color === c.id ? 'on' : ''}`} data-tip={taken.has(c.id) ? `${c.name} (taken)` : c.name} disabled={taken.has(c.id)} style={{ background: PLAYER_PALETTE[c.id].ui }} aria-label={c.name} aria-pressed={seat.color === c.id} onClick={() => (press(), onProfile({ ...face, color: c.id }))} />
+            <button key={c.id} className={`swatch tip ${seat.color === c.id ? 'on' : ''}`} data-tip={taken.has(c.id) ? tr.format('colorTaken', { color: tr.copy(c.name) }) : tr.copy(c.name)} disabled={taken.has(c.id)} style={{ background: PLAYER_PALETTE[c.id].ui }} aria-label={tr.copy(c.name)} aria-pressed={seat.color === c.id} onClick={() => (press(), onProfile({ ...face, color: c.id }))} />
           ))}
         </div>
       </div>
       <div className="my-seat-links">
         <button className="link-btn" onClick={() => (press(), session.room?.unclaim())}>
           <LineIcon name="exit" size={16} />
-          Leave this seat
+          {tr('Leave this seat')}
         </button>
         <button
           className="link-btn"
@@ -705,7 +726,7 @@ function MySeat({ seat, profile, onProfile, onHandoff }: { seat: SeatInfo; profi
           }}
         >
           <LineIcon name="device" size={16} />
-          Continue on another device
+          {tr('Continue on another device')}
         </button>
       </div>
     </div>
@@ -713,7 +734,8 @@ function MySeat({ seat, profile, onProfile, onHandoff }: { seat: SeatInfo; profi
 }
 
 /** What the host sets: the table, the mix, the clock, the crew and the house rules. */
-function HostSettings({ settings: s, people }: { settings: RoomSettings; people: number }) {
+function HostSettings({ settings: s, people, local }: { settings: RoomSettings; people: number; local: boolean }) {
+  const tr = useT();
   const uid = useId();
   const set = (p: Partial<RoomSettings>) => session.room?.settings(p);
   const preset = PRESETS.find((p) => p.id === s.preset);
@@ -725,19 +747,19 @@ function HostSettings({ settings: s, people }: { settings: RoomSettings; people:
   return (
     <div className="options host-settings">
       <div className="options-body">
-        <div className="field" role="group" aria-label="Players">
-          <span className="field-label">Players</span>
-          <Seg<PlayerCount> label="Players" opts={[[3, '3'], [4, '4'], [5, '5'], [6, '6']]} value={s.seats} on={(seats) => set({ seats })} disabledOf={(n) => n < people} />
+        <div className="field" role="group" aria-label={tr("Players")}>
+          <span className="field-label">{tr("Players")}</span>
+          <Seg<PlayerCount> label={tr("Players")} opts={[[3, '3'], [4, '4'], [5, '5'], [6, '6']]} value={s.seats} on={(seats) => set({ seats })} disabledOf={(n) => n < people} />
         </div>
-        <div className="field" role="group" aria-label="Turn clock">
-          <span className="field-label">Turn clock</span>
-          <Seg<TimerPreset> label="Turn clock" opts={[['relaxed', 'Relaxed'], ['standard', 'Standard'], ['brisk', 'Brisk'], ['off', 'Off']]} value={s.timer} on={(timer) => set({ timer })} />
+        <div className="field" role="group" aria-label={tr("Turn clock")}>
+          <span className="field-label">{tr("Turn clock")}</span>
+          <Seg<TimerPreset> label={tr("Turn clock")} opts={[['relaxed', 'Relaxed'], ['standard', 'Standard'], ['brisk', 'Brisk'], ['off', 'Off']]} value={s.timer} on={(timer) => set({ timer })} />
         </div>
-        <div className="field wide" role="group" aria-label="Expansions">
-          <span className="field-label">Expansions</span>
+        <div className="field wide" role="group" aria-label={tr("Expansions")}>
+          <span className="field-label">{tr("Expansions")}</span>
           <div className="chips">
             <button className={!s.modules.length ? 'on' : ''} aria-pressed={!s.modules.length} onClick={() => (press(), choosePreset(null))}>
-              Base game
+              {tr("Base game")}
             </button>
             {PRESETS.map((p) => (
               <button key={p.id} className={`tip ${preset === p ? 'on' : ''}`} data-tip={p.blurb} aria-pressed={preset === p} onClick={() => (press(), choosePreset(p.id))}>
@@ -746,29 +768,29 @@ function HostSettings({ settings: s, people }: { settings: RoomSettings; people:
             ))}
           </div>
         </div>
-        <div className="field" role="group" aria-label="Crew" aria-describedby={`${uid}-crew-note`}>
-          <span className="field-label">Crew</span>
-          <Seg<BotDifficulty> label="Crew" opts={DIFFICULTIES} value={s.botDifficulty} on={(botDifficulty) => set({ botDifficulty })} />
+        <div className="field" role="group" aria-label={tr("Crew")} aria-describedby={`${uid}-crew-note`}>
+          <span className="field-label">{tr("Crew")}</span>
+          <Seg<BotDifficulty> label={tr("Crew")} opts={DIFFICULTIES} value={s.botDifficulty} on={(botDifficulty) => set({ botDifficulty })} />
           <span className="field-hint" id={`${uid}-crew-note`}>
             {DIFFICULTY_BLURBS[s.botDifficulty]}
           </span>
         </div>
-        <div className="field wide" role="group" aria-label="Empty seats">
-          <span className="field-label">Empty seats</span>
-          <Seg<boolean> label="Empty seats" opts={[[true, 'Crew sails them'], [false, 'Stay empty']]} value={s.botsFill} on={(botsFill) => set({ botsFill })} />
+        <div className="field wide" role="group" aria-label={tr("Empty seats")}>
+          <span className="field-label">{tr("Empty seats")}</span>
+          <Seg<boolean> label={tr("Empty seats")} opts={[[true, 'Crew sails them'], [false, 'Stay empty']]} value={s.botsFill} on={(botsFill) => set({ botsFill })} />
         </div>
-        <div className="field" role="group" aria-label="Take-backs">
-          <span className="field-label">Take-backs</span>
-          <Seg<boolean> label="Take-backs" opts={[[true, 'Allowed'], [false, 'None']]} value={s.takeBacks} on={(takeBacks) => set({ takeBacks })} />
+        <div className="field" role="group" aria-label={tr("Take-backs")}>
+          <span className="field-label">{tr("Take-backs")}</span>
+          <Seg<boolean> label={tr("Take-backs")} opts={[[true, 'Allowed'], [false, 'None']]} value={s.takeBacks} on={(takeBacks) => set({ takeBacks })} />
         </div>
-        <div className="field wide" role="group" aria-label="Watchers">
-          <span className="field-label">Watchers</span>
-          <Seg<RoomSettings['spectators']> label="Watchers" opts={[['link', 'Anyone with the link'], ['none', 'Nobody']]} value={s.spectators} on={(spectators) => set({ spectators })} />
+        <div className="field wide" role="group" aria-label={tr("Watchers")}>
+          <span className="field-label">{tr("Watchers")}</span>
+          <Seg<RoomSettings['spectators']> label={tr("Watchers")} opts={[['link', 'Anyone with the link'], ['none', 'Nobody']]} value={s.spectators} on={(spectators) => set({ spectators })} />
         </div>
-        <div className="field" role="group" aria-label="Table talk">
-          <span className="field-label">Table talk</span>
-          <Seg<boolean> label="Table talk" opts={[[false, 'Quick talk'], [true, 'Free chat']]} value={s.freeChat} on={(freeChat) => set({ freeChat })} />
-        </div>
+        {!local && <div className="field" role="group" aria-label={tr("Table talk")}>
+          <span className="field-label">{tr("Table talk")}</span>
+          <Seg<boolean> label={tr("Table talk")} opts={[[false, 'Quick talk'], [true, 'Free chat']]} value={s.freeChat} on={(freeChat) => set({ freeChat })} />
+        </div>}
       </div>
     </div>
   );

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { cleanName, ensureGuest, forgetIdentity, loadIdentity, loadProfile, sailorName, saveIdentity, saveProfile, type KeyStore } from '../../src/online/identity';
 import { codeInput, linkFrom, normalizeCode, roomPath, spacedCode } from '../../src/online/links';
 import { fetchConfig, socketUrl } from '../../src/online/api';
@@ -39,6 +39,28 @@ describe('online identity', () => {
     expect(loadIdentity(store)).toBeNull();
     for (const bad of ['{', 'null', '{"user":"g"}', '{"token":"t"}', '{"user":"","token":"t"}']) {
       expect(loadIdentity(memory({ 'exploratory.online.identity': bad }))).toBeNull();
+    }
+  });
+
+  it('keeps local-pilot guest tokens in session storage and forgets them after revocation', async () => {
+    const persistent = memory();
+    const tab = memory();
+    const local = { user: 'g_local', token: 'xgl1.synthetic', name: 'Ana' };
+    const { f, calls } = fakeFetch({ '/api/guest': () => json(local) });
+    vi.stubGlobal('localStorage', persistent);
+    vi.stubGlobal('sessionStorage', tab);
+    try {
+      expect(await ensureGuest('Ana', { f })).toEqual({ ...local, guest: true });
+      expect(loadIdentity()?.token).toBe(local.token);
+      expect(await ensureGuest('Ana', { f })).toEqual(loadIdentity());
+      expect(calls).toHaveLength(1);
+      expect(persistent.data.size).toBe(0);
+      expect([...tab.data.values()].join('')).toContain(local.token);
+      forgetIdentity();
+      expect(tab.data.size).toBe(0);
+      expect(loadIdentity()).toBeNull();
+    } finally {
+      vi.unstubAllGlobals();
     }
   });
 

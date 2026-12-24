@@ -99,6 +99,10 @@ export async function call<T>(f: Fetch, url: string, init: RequestInit & { token
   return body;
 }
 
+export function revokeLocalGuest(token: string) {
+  return call<{ ok: boolean }>(fetch, '/api/auth/logout', { method: 'POST', token });
+}
+
 /** A new guest identity: `{user, token, name}` (the token is a bearer secret). */
 export function createGuest(name: string, o: { base?: string; f?: Fetch } = {}) {
   return call<{ user: string; token: string; name: string }>(o.f ?? fetch, `${o.base ?? ''}/api/guest`, { method: 'POST', body: JSON.stringify({ name }) });

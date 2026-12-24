@@ -1,3 +1,4 @@
+import { useT } from '../../i18n';
 // What an online table adds over the game's own HUD: whether the link to the room is up (a pill
 // only when it isn't), a word when the crew is sailing your seat while you were away (and the way
 // to take the helm back), "While you were away" after a reconnect, someone asking to drop anchor
@@ -31,6 +32,7 @@ import '../../styles/online.css';
 
 /** The link to the room, in a word, while it's down (nothing while it's up). `inline`: in the harbour's card rather than over the table. */
 export function LinkPill({ inline = false }: { inline?: boolean }) {
+  const tr = useT();
   const link = useOnline((s) => s.link);
   const text = link === 'reconnecting' ? 'Reconnecting…' : link === 'offline' ? 'Offline: waiting for the network' : link === 'connecting' && !inline ? 'Connecting…' : null;
   return (
@@ -38,7 +40,7 @@ export function LinkPill({ inline = false }: { inline?: boolean }) {
       {text && (
         <motion.div key="link" className={`link-pill${inline ? ' inline' : ' parchment'}${link === 'offline' ? ' offline' : ''}`} role="status" initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6, transition: { duration: 0.15 } }}>
           <span className="link-dot" aria-hidden />
-          {text}
+          {tr.copy(text)}
         </motion.div>
       )}
     </AnimatePresence>
@@ -47,15 +49,16 @@ export function LinkPill({ inline = false }: { inline?: boolean }) {
 
 /** Your seat went to the crew while you were away: say so, and offer it back (not once you've conceded it). */
 function AwayCard() {
+  const tr = useT();
   const away = useOnline((s) => !!mySeat(s)?.away && !mySeat(s)?.conceded);
   return (
     <AnimatePresence>
       {away && (
         <motion.div key="away" className="away-card parchment" role="status" initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8, transition: { duration: 0.15 } }}>
-          <span>The crew is sailing your seat</span>
+          <span>{tr('The crew is sailing your seat')}</span>
           <button className="btn gold small" onClick={() => (sfx.play('click'), session.room?.back())}>
             <LineIcon name="ship" size={16} />
-            Take the helm
+            {tr('Take the helm')}
           </button>
         </motion.div>
       )}
@@ -137,13 +140,14 @@ function TableNotices() {
 
 /** How many watch from the quay: a small count while anyone does (their reactions float from it). */
 function WatchCount() {
+  const tr = useT();
   const n = useOnline((s) => s.room?.spectators ?? 0);
   if (n <= 0) return null;
   return (
-    <p className="watch-count parchment" role="status" aria-label={`${n} watching from the quay`}>
+    <p className="watch-count parchment" role="status" aria-label={tr.format('watcherCount', { count: n })}>
       <LineIcon name="eye" size={16} />
       <span aria-hidden>
-        <Morph>{n}</Morph> watching
+        <Morph>{tr.format('watcherCount', { count: n })}</Morph>
       </span>
     </p>
   );

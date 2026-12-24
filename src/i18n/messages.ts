@@ -1,5 +1,21 @@
 // Presentation messages with parameters. Game actions, saves and wire messages never use these keys.
 export const english = {
+  watcherCount: { one: '{count} spectator', other: '{count} spectators' },
+  colorTaken: '{color} (taken)',
+  removePlayerConfirm: 'Remove {name}? Press again',
+  startWithout: 'Start without {names}?',
+  waitingOffline: 'Waiting for {names}. If you start now, their seats go to bots.',
+  openSeatsBlocked: { one: '{count} seat is open. You chose to leave it empty.', other: '{count} seats are open. You chose to leave them empty.' },
+  openSeatsWithBots: { one: 'Share the room code or start with {count} bot.', other: 'Share the room code or start with {count} bots.' },
+  peopleCount: { one: '{count} person', other: '{count} people' },
+  hostVoyage: '{name}’s game',
+  peopleAboard: { one: '{count} person in the room', other: '{count} people in the room' },
+  seatCount: { one: '{count} seat', other: '{count} seats' },
+  roomCodeLabel: 'Room code {code}',
+  shareRoom: 'Join my Hexplorers room: {code}',
+  waitingReady: 'Waiting for {names} to be ready. You can start anyway.',
+  waitingHost: 'You’re ready. Waiting for {name} to start.',
+
   backTo: 'Back to {page}',
   playDevelopmentButton: 'Play',
   resumeReplayButton: 'Play',
@@ -120,6 +136,22 @@ export const english = {
 type Entry = string | { one: string; other: string };
 export type MessageKey = keyof typeof english;
 export const spanish = {
+  watcherCount: { one: '{count} espectador', other: '{count} espectadores' },
+  colorTaken: '{color} (ocupado)',
+  removePlayerConfirm: '¿Expulsar a {name}? Volvé a pulsar para confirmar',
+  startWithout: '¿Iniciar sin {names}?',
+  waitingOffline: 'Esperando a {names}. Si iniciás ahora, los bots ocupan sus asientos.',
+  openSeatsBlocked: { one: 'Hay {count} asiento libre. Elegiste dejarlo vacío.', other: 'Hay {count} asientos libres. Elegiste dejarlos vacíos.' },
+  openSeatsWithBots: { one: 'Compartí el código de sala o iniciá con {count} bot.', other: 'Compartí el código de sala o iniciá con {count} bots.' },
+  peopleCount: { one: '{count} persona', other: '{count} personas' },
+  hostVoyage: 'Partida de {name}',
+  peopleAboard: { one: '{count} persona en la sala', other: '{count} personas en la sala' },
+  seatCount: { one: '{count} asiento', other: '{count} asientos' },
+  roomCodeLabel: 'Código de sala {code}',
+  shareRoom: 'Sumate a mi sala de Hexplorers: {code}',
+  waitingReady: 'Esperando la confirmación de {names}. Podés iniciar igual.',
+  waitingHost: 'Ya estás listo. Esperando a que {name} inicie la partida.',
+
   backTo: 'Volver a {page}',
   playDevelopmentButton: 'Jugar',
   resumeReplayButton: 'Reproducir',

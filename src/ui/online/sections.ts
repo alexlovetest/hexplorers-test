@@ -25,7 +25,7 @@ export interface Section {
 
 /** Add yours with one line. */
 export const SECTIONS: Section[] = [
-  { id: 'friends', load: () => import('./friends/FriendsSection') },
+  { id: 'friends', when: (c) => !c.localGuestsOnly, load: () => import('./friends/FriendsSection') },
   { id: 'notifications', when: (c) => c.features.push && !!c.vapidPublicKey, load: () => import('./notifications/Notifications') },
   { id: 'account', load: () => import('./account/AccountSection') },
 ];

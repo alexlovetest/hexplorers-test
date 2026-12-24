@@ -52,6 +52,15 @@ describe('Spanish and English presentation catalogs', () => {
     expect(formatMessage('es', played)).toBe('Wood jugó Caballero');
   });
 
+  it('localizes multiplayer invitations without rewriting codes or player names', () => {
+    const invite = message('shareRoom', { code: 'ABC DEF' });
+    expect(formatMessage('en', invite)).toBe('Join my Hexplorers room: ABC DEF');
+    expect(formatMessage('es', invite)).toBe('Sumate a mi sala de Hexplorers: ABC DEF');
+    expect(formatMessage('es', message('hostVoyage', { name: 'Red' }))).toBe('Partida de Red');
+    expect(formatMessage('es', message('watcherCount', { count: 2 }))).toBe('2 espectadores');
+    expect(translateCopy('es', 'Join with a code')).toBe('Unirse con un código');
+  });
+
   it('detects the first supported browser language and falls back to English', () => {
     expect(detectLanguage(['fr-FR', 'es-AR', 'en-GB'])).toBe('es');
     expect(detectLanguage(['en-US', 'es-MX'])).toBe('en');
