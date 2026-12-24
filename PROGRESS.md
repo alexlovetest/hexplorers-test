@@ -1,5 +1,28 @@
 # Hexplorers 0.3 · Modo proyector
 
+## Preparación del remoto en GitHub
+
+- Se configuró `origin` con el destino del enlace, `https://github.com/alexlovetest/hexplorers-test`. La comprobación inicial con `git ls-remote origin` terminó con código 0 y devolvió cero referencias. El usuario autorizó el primer push de las cinco ramas y los dos tags revisados.
+- Se revisaron 17 commits, dos tags anotados y 1.047 blobs locales. La búsqueda heurística incluyó versiones históricas de archivos, mensajes y metadatos de Git. Las coincidencias de claves y tokens correspondieron a formatos declarados en el código y a datos de prueba. No se identificaron credenciales operativas.
+- La publicación incluiría dos direcciones de correo en los metadatos de Git, una local y una de ejemplo, y rutas de un directorio personal en [la auditoría inicial](docs/security/initial-security-audit.md). Se omitieron esos valores de este registro.
+- `LICENSE` (Apache 2.0), `NOTICE` y `THIRD_PARTY_NOTICES.md` coinciden con el archivo fuente y con el commit inicial. La atribución del README se conserva. La sección 4(b) exige avisos visibles en archivos modificados al redistribuir. La revisión encontró archivos modificados respecto del original sin ese aviso, entre ellos [el cliente en línea](src/online/client.ts).
+- No se encontraron workflows de GitHub Actions en el árbol actual, en el historial local ni en el archivo fuente.
+
+| Rama autorizada | Commit revisado antes de registrar la preparación |
+| --- | --- |
+| `master` | `9700f7b` |
+| `security/hardening` | `5dab996` |
+| `feature/local-multiplayer` | `063c8d4` |
+| `chore/simplify-local-workflow` | `063c8d4` |
+| `feature/projector-mode` (actual) | `af22a8b` |
+
+| Tag anotado autorizado | Commit apuntado |
+| --- | --- |
+| `v0.2.0` | `063c8d4` |
+| `v0.3.0` | `af22a8b` |
+
+Este registro se incorpora en un commit de `feature/projector-mode` posterior al tag `v0.3.0`. `docs/companion-mode-v0.4.0.md` sigue sin seguimiento y queda fuera del envío.
+
 ## Cierre de la 0.3.0
 
 - Se actualizó la versión a `0.3.0` en el manifiesto y el lockfile, con las mismas dependencias.
