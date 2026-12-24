@@ -13,7 +13,7 @@ scripts/local/start.sh multiplayer
 curl --noproxy '*' -fsS http://127.0.0.1:8787/api/config
 ```
 
-La respuesta debe incluir `"localGuestsOnly":true` y `"online":true`. Para consultar o detener el piloto, ejecutá `scripts/local/status.sh multiplayer` o `scripts/local/stop.sh multiplayer`.
+La respuesta debe incluir `"localGuestsOnly":true` y `"online":true`. Para consultar el piloto, usá `scripts/local/status.sh multiplayer`. Podés detenerlo con `scripts/local/stop.sh multiplayer` o reiniciarlo con `scripts/local/restart.sh multiplayer`.
 
 ## Acceso y aceptación por túnel SSH
 

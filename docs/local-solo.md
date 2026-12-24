@@ -14,6 +14,8 @@ scripts/local/stop.sh solo
 
 La instalación reutiliza `node_modules` cuando coincide con el lockfile y usa la caché habitual de npm. Si necesitás trabajar sin red, usá `scripts/local/install.sh --offline`. El build reutiliza los artefactos cuya huella coincide con las entradas actuales. Los builds previos sin huella requieren una compilación inicial. El arranque requiere un build vigente.
 
+Con un build vigente, usá `scripts/local/restart.sh solo` o `scripts/local/restart.sh multiplayer` para detener y volver a arrancar el modo elegido.
+
 El preview escucha en `127.0.0.1:4173`. El modo `multiplayer` escucha en `127.0.0.1:8787`. Los PID, datos del piloto y logs se guardan bajo `${XDG_STATE_HOME:-$HOME/.local/state}/hexplorers-local`, separados por checkout. Si necesitás otra ruta, fijá `HEXP_STATE_HOME` a un directorio persistente y escribible fuera del checkout, y usá el mismo valor para todos los comandos.
 
 Para una prueba dirigida, ejecutá `scripts/local/test.sh tests/server/listener.test.ts`. `scripts/local/test.sh --all` corre la suite general. El resumen incluye la ruta al log completo. [Procedimiento de auditoría con Bubblewrap](security/local-workflow.md#auditorías-con-bubblewrap)
