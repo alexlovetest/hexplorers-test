@@ -1,6 +1,8 @@
 # Historial de cambios
 
-## 0.2.0 en desarrollo
+## 0.2.0 · Piloto local
+
+La aceptación gráfica y el tag estable siguen pendientes. [Estado y traspaso](PROGRESS.md)
 
 - Piloto Node para salas invitadas con código, enlace y QR, asientos, bots, comercio, reconexión y espectadores revocables.
 - Admisión WebSocket acotada, validación estricta de origen, límites HTTP por bytes y sesiones invitadas con expiración y revocación.
