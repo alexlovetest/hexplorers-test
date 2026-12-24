@@ -26,7 +26,7 @@ Este documento distingue las capacidades presentes en el código de las propuest
 
 ## 3. Multijugador local · 0.2
 
-El piloto Node reúne invitados, códigos, enlaces y QR, asientos, anfitrión, bots, comercio y reconexión sobre la sala autoritativa existente. El flujo principal y la conexión usan los catálogos de inglés y español. Los resultados pueden mostrarse sin publicar el historial privado de la partida. El procedimiento de arranque y la propuesta de LAN están documentados por separado. [Guía del piloto](online/local-multiplayer.md)
+El piloto Node reúne invitados, códigos, enlaces y QR, asientos, anfitrión, bots, comercio y reconexión sobre la sala autoritativa existente. El flujo principal y la conexión usan los catálogos de inglés y español. Los resultados pueden mostrarse sin publicar el historial privado de la partida. Pasaron los chequeos de tipos, las pruebas con clientes WebSocket independientes y la compilación aislada. El piloto está preparado por SSH con aceptación gráfica pendiente. La LAN queda condicionada a la validación del proxy y su autorización. [Guía del piloto](online/local-multiplayer.md) · [Validación 0.2](security/local-multiplayer-validation.md)
 
 | Área | Capacidad confirmada en el código |
 | --- | --- |

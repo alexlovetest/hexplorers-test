@@ -25,3 +25,12 @@
 - Pruebas: se prepararon casos de interpolación de códigos y persistencia exclusiva de pestaña para invitados locales. Los dos chequeos TypeScript pasaron para la interfaz antes de incluir esas aserciones adicionales.
 - Commit: `Localize the multiplayer lobby and guest flow`.
 - Próximo paso: registrar la validación final, el recorrido de aceptación y el procedimiento de lanzamiento en loopback.
+
+## Validación y arranque local
+
+- Objetivo: verificar ambas capas del sistema y dejar el piloto accesible por loopback.
+- Archivos: `tests/server/local-multiplayer.test.ts`, `scripts/checks/multiplayer-local.mjs`, `docs/online/local-multiplayer.md`, `docs/security/local-multiplayer-validation.md`, `docs/security/remediation-log.md` y `docs/roadmap.md`.
+- Resultados: dos chequeos TypeScript, 51 pruebas dirigidas, 1.375 pruebas aprobadas en la suite general, 10 omitidas por sus condiciones originales, dos builds y smoke satisfactorios. Se inspeccionaron los artefactos y no aparecieron indicadores de archivos privados o secretos.
+- Punto recuperable: `5dab996` conserva la 0.1 y su remediación. Hitos posteriores `be1ff7f` (convenciones), `e46c67f` (controles y protocolo), `805bc06` (interfaz y versión) y el commit `Validate and document the local multiplayer pilot`.
+- Operación: la copia aislada y los logs están en `/tmp/hexplorers-v02.8dbqvgX1`. El build responde por HTTP en `127.0.0.1:8787`; el PID y logs están en `pilot-run/`. Los comandos para repetirlo y el procedimiento de aceptación están en `docs/online/local-multiplayer.md`.
+- Bloqueantes para release y próximo paso: completar el recorrido gráfico de dos perfiles mediante el túnel privado de VS Code. Si se acepta, crear el tag anotado `v0.2.0` sobre el commit validado. Para LAN se requiere autorización y verificación adicional de TLS/WSS, firewall, certificados, reconexión y cuotas compartidas. Las versiones 0.3 y 0.4 siguen en el roadmap.

@@ -221,6 +221,8 @@ describe('Node local guest pilot', () => {
       const second = await board(code, joiner.token);
       const watcher = await board(code, viewer.token, true);
       await wait(() => watcher.last('welcome')?.you.watch).toBe(true);
+      watcher.send({ t: 'claim', seat: 2 });
+      await wait(() => watcher.last('error')?.code).toBe('watch');
       await wait(() => first.last('welcome')?.room.settings).toMatchObject({ freeChat: false, rated: false });
       await wait(() => second.last('welcome')?.you.user).toBe(joiner.user);
 
@@ -312,6 +314,15 @@ describe('Node local guest pilot', () => {
       await wait(() => rejoined.seq).toBe(second.seq);
       expect(rejoined.view!.players[1].hand).toEqual(second.view!.players[1].hand);
       expect(rejoined.view!.players[0].hand).toEqual(second.view!.players[0].hand);
+
+      first.send({ t: 'concede' });
+      rejoined.send({ t: 'concede' });
+      await wait(() => observer.last('room')?.room.phase).toBe('abandoned');
+      expect(observer.last('reveal')).toBeUndefined();
+      expect(observer.last('room')?.room.results?.replay).toBeUndefined();
+      const lateObserver = await board(code, viewer.token, true);
+      await wait(() => lateObserver.last('snap')).toBeDefined();
+      expect(lateObserver.last('reveal')).toBeUndefined();
     });
   });
 });
