@@ -987,6 +987,10 @@
   pointer-events: auto;
 }
 
+.online-hud.projector-link:not(.inline) {
+  top: calc(var(--edge) + env(safe-area-inset-top) + 108px);
+}
+
 /* (The table's pause pill, in this column online rather than where a solo game puts it.) */
 .online-hud .paused-pill {
   position: static;

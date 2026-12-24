@@ -1543,6 +1543,28 @@ body:has(.modal-backdrop) .quality-toast {
   display: contents;
 }
 
+.projector:not(.compact) .status-bar {
+  position: absolute;
+  top: var(--edge);
+  left: calc(var(--players-w) + 2 * var(--edge));
+  right: calc(var(--actions-w) + 2 * var(--edge));
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.projector:not(.compact) .status-bar > :is(.projector-status, .roll-chip) {
+  position: static;
+  margin: 0;
+}
+
+.projector:not(.compact) .status-bar > .roll-chip.idle {
+  display: none;
+}
+
 .hintbar {
   position: absolute;
   top: var(--edge);
@@ -1567,6 +1589,48 @@ body:has(.modal-backdrop) .quality-toast {
   box-shadow: var(--shadow);
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
   pointer-events: none;
+}
+
+.projector .hintbar.projector-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 4px 12px;
+  max-width: 100%;
+  font-size: clamp(15px, 1.1vw, 21px);
+  line-height: 1.25;
+  white-space: normal;
+}
+
+.projector-active {
+  display: inline-flex;
+  min-width: 0;
+  align-items: center;
+  gap: 6px;
+  font-size: 1.15em;
+}
+
+.projector-active > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.projector-roll-label {
+  padding-inline: 4px;
+  color: #fffaf0;
+  font-weight: 650;
+  font-size: var(--fs-md);
+  white-space: nowrap;
+}
+
+.projector .player-panel.active {
+  border-inline-start: 4px solid var(--pc);
+}
+
+.projector .player-panel .pname {
+  font-size: clamp(16px, 1.15vw, 22px);
 }
 
 /* Below the roll chip, which sits below the status line; outside the HUD layer so it shows
@@ -2322,6 +2386,25 @@ body:has(.modal-backdrop) .quality-toast {
   gap: 4px;
   scrollbar-width: thin;
   mask-image: linear-gradient(to bottom, transparent 2px, #000 18px);
+}
+
+.projector .projector-log {
+  max-height: clamp(110px, 23dvh, 230px);
+}
+
+.projector-log h2 {
+  margin: 0;
+  padding: var(--sp-2) var(--sp-3) 0;
+  font-size: var(--fs-md);
+}
+
+.projector-log .entries {
+  mask-image: none;
+}
+
+.projector-log .log-text {
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .logline {

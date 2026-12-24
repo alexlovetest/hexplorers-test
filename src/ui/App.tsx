@@ -72,6 +72,7 @@ const warmMulti = () => void loadMulti().then((m) => m.warm(), () => {});
 const ProfilePage = lazy(() => import('./online/ProfilePage'));
 const Harbour = lazy(() => import('./online/Harbour'));
 const OnlineHud = lazy(() => import('./online/Overlays'));
+const ProjectorStatus = lazy(() => import('./online/Overlays').then(({ ProjectorStatus }) => ({ default: ProjectorStatus })));
 
 const SHOW_PERF = new URLSearchParams(location.search).has('perf');
 
@@ -162,6 +163,7 @@ export function App() {
   const hasView = useUI((s) => s.view !== null);
   const online = useUI((s) => s.online !== null);
   const projector = useUI((s) => !!s.online?.projector);
+  const hint = projector ? <Suspense fallback={null}><ProjectorStatus /></Suspense> : <HintBar />;
   useDockHeight(layer, screen === 'game' && !compact && hasView);
   useEffect(() => {
     if (glass) prepareGlassGrain();
@@ -229,7 +231,7 @@ export function App() {
         <div style={{ display: 'contents' }} inert={modalOpen}>
           <ErrorBoundary name="online">
             <Suspense fallback={null}>
-              <OnlineHud />
+              <OnlineHud projector={projector} />
             </Suspense>
           </ErrorBoundary>
         </div>
@@ -244,45 +246,43 @@ export function App() {
         </div>
       )}
       {screen === 'game' && !compact && (
-        <main className="ui-layer" inert={modalOpen} ref={layer} data-held={hudHeld || undefined}>
+        <main className={`ui-layer${projector ? ' projector' : ''}`} inert={modalOpen} ref={layer} data-held={hudHeld || undefined}>
           <TurnAura />
           <ErrorBoundary name="players"><PlayerPanels /></ErrorBoundary>
           <ErrorBoundary name="topright"><TopRight /></ErrorBoundary>
           {/* The prompt and the roll: placed apart in the parchment look; one status bar in Sea Glass (styles/glass.css). */}
           <div className="status-bar" data-hud-obstacle="status">
-            <ErrorBoundary name="hint"><HintBar /></ErrorBoundary>
+            <ErrorBoundary name="hint">{hint}</ErrorBoundary>
             <ErrorBoundary name="roll"><RollIndicator /></ErrorBoundary>
           </div>
           {/* (Online the table's pause stands in the online overlays' column, see Overlays.tsx.) */}
           {!online && <ErrorBoundary name="paused"><PausedPill /></ErrorBoundary>}
-          <ErrorBoundary name="almanac"><AlmanacChip /></ErrorBoundary>
+          {!projector && <ErrorBoundary name="almanac"><AlmanacChip /></ErrorBoundary>}
           {!projector && <ErrorBoundary name="chat"><ChatPanel /></ErrorBoundary>}
           {!projector && <ErrorBoundary name="hand"><HandArea /></ErrorBoundary>}
-          <div className="dock" data-hud-obstacle="dock">
-            {!projector && (
-              <>
-                <ErrorBoundary name="offer"><IncomingOffer /></ErrorBoundary>
-                <ErrorBoundary name="my-offer"><OutgoingOffer /></ErrorBoundary>
-                <DecisionStack>
-                  <ModuleDecisions />
-                  <ErrorBoundary name="modules"><ModuleControls /></ErrorBoundary>
-                </DecisionStack>
-              </>
-            )}
-            <ModuleNews />
-            {!projector && <ErrorBoundary name="actions"><ActionBar /></ErrorBoundary>}
-          </div>
-          <ErrorBoundary name="banners"><Banners /></ErrorBoundary>
+          {!projector && (
+            <div className="dock" data-hud-obstacle="dock">
+              <ErrorBoundary name="offer"><IncomingOffer /></ErrorBoundary>
+              <ErrorBoundary name="my-offer"><OutgoingOffer /></ErrorBoundary>
+              <DecisionStack>
+                <ModuleDecisions />
+                <ErrorBoundary name="modules"><ModuleControls /></ErrorBoundary>
+              </DecisionStack>
+              <ModuleNews />
+              <ErrorBoundary name="actions"><ActionBar /></ErrorBoundary>
+            </div>
+          )}
+          {!projector && <ErrorBoundary name="banners"><Banners /></ErrorBoundary>}
           <ErrorBoundary name="tooltip"><TileTooltip /></ErrorBoundary>
           <ErrorBoundary name="island"><IslandText /></ErrorBoundary>
           <ErrorBoundary name="results"><ResultsReturn /></ErrorBoundary>
           {/* (A tablet has the full HUD but places by touch, tap then confirm: its confirm too.) */}
-          <ErrorBoundary name="confirm"><PlaceConfirm /></ErrorBoundary>
+          {!projector && <ErrorBoundary name="confirm"><PlaceConfirm /></ErrorBoundary>}
         </main>
       )}
       {/* Phones: a slim top bar, the board, one dock at the bottom (see Compact.tsx). */}
       {screen === 'game' && compact && (
-        <main className="ui-layer compact" inert={modalOpen} data-held={hudHeld || undefined}>
+        <main className={`ui-layer compact${projector ? ' projector' : ''}`} inert={modalOpen} data-held={hudHeld || undefined}>
           <TurnAura />
           <ErrorBoundary name="players"><PlayerChips /></ErrorBoundary>
           <ErrorBoundary name="bar"><CompactBar /></ErrorBoundary>
@@ -291,16 +291,16 @@ export function App() {
               {/* (Sea Glass: the prompt and the roll in one bar, as on the full screen; otherwise the roll stands by the dock.) */}
               {glass ? (
                 <div className="status-bar" data-hud-obstacle="status">
-                  <HintBar />
+                  {hint}
                   <ErrorBoundary name="roll"><RollIndicator /></ErrorBoundary>
                 </div>
               ) : (
-                <HintBar />
+                hint
               )}
               {online && (
                 <ErrorBoundary name="online">
                   <Suspense fallback={null}>
-                    <OnlineHud inline />
+                    <OnlineHud inline projector={projector} />
                   </Suspense>
                 </ErrorBoundary>
               )}
@@ -312,7 +312,7 @@ export function App() {
           <div className="cdock">
             <div className="cdock-float left" data-hud-obstacle="float-l">
               {!glass && <ErrorBoundary name="roll"><RollIndicator /></ErrorBoundary>}
-              <ErrorBoundary name="almanac"><AlmanacChip compact /></ErrorBoundary>
+              {!projector && <ErrorBoundary name="almanac"><AlmanacChip compact /></ErrorBoundary>}
             </div>
             <div className="cdock-float right" data-hud-obstacle="float-r">
               <CompactReset />
@@ -331,7 +331,7 @@ export function App() {
                 </DecisionStack>
               </>
             )}
-            <ModuleNews />
+            {!projector && <ModuleNews />}
             {!projector && (
               <div className="cdock-panel parchment" data-hud-obstacle="cdock">
                 <ErrorBoundary name="hand"><HandChips /></ErrorBoundary>
@@ -339,10 +339,10 @@ export function App() {
               </div>
             )}
           </div>
-          <ErrorBoundary name="banners"><Banners /></ErrorBoundary>
+          {!projector && <ErrorBoundary name="banners"><Banners /></ErrorBoundary>}
           <ErrorBoundary name="tooltip"><TileTooltip /></ErrorBoundary>
           <ErrorBoundary name="island"><IslandText /></ErrorBoundary>
-          <ErrorBoundary name="confirm"><PlaceConfirm /></ErrorBoundary>
+          {!projector && <ErrorBoundary name="confirm"><PlaceConfirm /></ErrorBoundary>}
           <ErrorBoundary name="results"><ResultsReturn /></ErrorBoundary>
         </main>
       )}

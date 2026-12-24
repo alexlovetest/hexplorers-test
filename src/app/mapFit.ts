@@ -114,9 +114,11 @@ let epoch = '';
 
 function panels(view: Rect): Rect[] {
   const zoom = Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--hand-zoom')) || 1;
-  const compact = !!document.querySelector('.ui-layer.compact');
+  const layer = document.querySelector('.ui-layer');
+  const compact = !!layer?.classList.contains('compact');
+  const projector = !!layer?.classList.contains('projector');
   const scale = getComputedStyle(document.documentElement).getPropertyValue('--ui-scale').trim();
-  const now = `${Math.round(view.w)}x${Math.round(view.h)} ${compact} ${scale}`;
+  const now = `${Math.round(view.w)}x${Math.round(view.h)} ${compact} ${projector} ${scale}`;
   if (now !== epoch) {
     epoch = now;
     seen.clear();

@@ -57,6 +57,7 @@ import { DEV_NAMES, CARD_NAMES, TOKEN_ICON } from './names';
 import { TableTalk } from './chat';
 import { islandName, tell, type TableEvent } from './moduleEvents';
 import { blockersHeld, sevenBlockers } from './tableWords';
+import { projectorModuleLine } from './projector';
 
 const ui = () => useUI.getState();
 
@@ -537,8 +538,9 @@ export class Presenter {
     const store = ui();
     if (this.spectating) {
       // (Online, from the quay or a seat given up, it's "Watching", as the room's link says.)
-      store.set({ interaction: { kind: 'idle' }, hint: s.phase === 'gameOver' ? '' : `${this.host.scripted ? `Replay · turn ${Math.max(1, s.turn)}` : this.host.remote ? 'Watching' : 'Spectating'} · ${s.players[s.currentPlayer].name}'s ${isPairedTurn(s) ? 'paired build' : 'turn'}` });
-      if (s.phase === 'gameOver') store.set({ modal: 'gameover' });
+      const projector = !!store.online?.projector;
+      store.set({ interaction: { kind: 'idle' }, hint: projector || s.phase === 'gameOver' ? '' : `${this.host.scripted ? `Replay · turn ${Math.max(1, s.turn)}` : this.host.remote ? 'Watching' : 'Spectating'} · ${s.players[s.currentPlayer].name}'s ${isPairedTurn(s) ? 'paired build' : 'turn'}` });
+      if (!projector && s.phase === 'gameOver') store.set({ modal: 'gameover' });
       return;
     }
     const mine = s.currentPlayer === me;
@@ -779,6 +781,7 @@ export class Presenter {
 
   private async presentEvent(e: GameEvent, next: GameState, events: readonly GameEvent[], at: number) {
     const store = ui();
+    const projector = !!store.online?.projector;
     sfx.setFastMode(this.speed(), store.catchUp || !!store.replay?.ff);
     this.talk?.onEvent(e);
     // An expansion's build pays its own price just before it (a venture's cheaper city): those cards have flown already.
@@ -827,7 +830,7 @@ export class Presenter {
         this.showRoute(next, true);
         if (CARDS.some((r) => e.refund[r] > 0)) await this.flyCards('bank', e.player, e.refund, {});
         if (CARDS.some((r) => e.returned[r] > 0)) await this.flyCards(e.player, 'bank', e.returned, {});
-        this.log(e.player, `${this.says(e.player, 'take back', 'takes back')} a ${e.kind === 'settlement' ? 'house' : e.kind === 'city' ? 'town' : e.kind}`);
+        this.log(e.player, projector ? message('moveUndone', { player: this.name(e.player) }) : `${this.says(e.player, 'take back', 'takes back')} a ${e.kind === 'settlement' ? 'house' : e.kind === 'city' ? 'town' : e.kind}`);
         this.awardsTakenBack(ui().view, next);
         return;
       }
@@ -854,7 +857,7 @@ export class Presenter {
           sfx.play('yourTurn', { volume: 0.72, rate: 1.08 });
           store.pushBanner({ title: 'Paired build', subtitle: 'Build, buy or trade with the supply', tone: 'player', player: p }, 2000);
         }
-        this.log(p, this.isMe(p) ? '— Paired build (you) —' : `— Paired build (${this.name(p)}) —`);
+        this.log(p, projector ? message('pairedPlayer', { player: this.name(p) }) : this.isMe(p) ? '— Paired build (you) —' : `— Paired build (${this.name(p)}) —`);
         return;
       }
       case 'diceRolled': {
@@ -887,7 +890,7 @@ export class Presenter {
           const numbers = seenHex(next, h).numbers.join(' / ');
           this.log(null, h === next.robberHex && r
             ? message('robberBlocked', { cards: token(1, r), numbers })
-            : `${by} ${r ? token(1, r) : 'production'} on ${numbers}`);
+            : projector ? message('blockedProduction', { numbers }) : `${by} ${r ? token(1, r) : 'production'} on ${numbers}`);
         }
         for (const r of e.shortages) {
           this.log(null, message('supplyShortage', { cards: token(1, r) }));
@@ -899,6 +902,7 @@ export class Presenter {
       case 'noProduction': {
         sfx.play('step', { volume: 0.3, rate: 0.8 });
         store.pushBanner({ title: `${e.total}`, subtitle: 'Nothing produced this time', tone: 'info' }, 1500);
+        if (projector) this.log(null, 'Nothing produced this time');
         await this.wait(0.4);
         return;
       }
@@ -940,7 +944,7 @@ export class Presenter {
         // (Oil taken by name is taken in the open: the whole table sees the card. Online, a card
         // you weren't party to comes without its kind, and flies face down.)
         const known = e.resource !== undefined;
-        const visible = known && (e.thief === this.me || e.victim === this.me || !!e.named);
+        const visible = known && ((!projector && (e.thief === this.me || e.victim === this.me)) || !!e.named);
         // A blocker's theft goes by way of the piece that made it: the robber lifts the card from
         // the victim and hands it over, the corsair does the same from the water. Fish, a happening,
         // a warden's chase, a venture or a 7 with no blocker out take it straight from the hand.
@@ -954,7 +958,7 @@ export class Presenter {
         await this.flyCards(e.victim, e.thief, single(known ? e.resource : HIDDEN_CARD), { faceDown: !visible, via });
         const how = e.by ? STEAL_WORDS[e.by] : '';
         const named = e.named ? ' by name' : '';
-        if (e.named || (e.by && e.by !== 'seven')) {
+        if (!projector && (e.named || (e.by && e.by !== 'seven'))) {
           this.log(e.thief, visible ? `${this.name(e.thief)} stole ${token(1, e.resource)} from ${this.obj(e.victim)}${named}${how}` : `${this.name(e.thief)} robbed ${this.obj(e.victim)}${how}`);
         } else if (this.isMe(e.thief)) {
           this.log(e.thief, visible ? message('youStole', { cards: token(1, e.resource), victim: this.obj(e.victim) }) : message('youRobbed', { victim: this.obj(e.victim) }));
@@ -993,7 +997,7 @@ export class Presenter {
           await this.flyCards(Number(victim), e.player, { ...emptyCounts(), [e.resource]: n }, {});
         }
         const total = Object.values(e.taken).reduce((a, b) => a + b, 0);
-        this.log(e.player, `${this.name(e.player)} took ${token(total, e.resource)} with Hoarder`);
+        this.log(e.player, projector ? message('hoarderTaken', { player: this.name(e.player), cards: token(total, e.resource) }) : `${this.name(e.player)} took ${token(total, e.resource)} with Hoarder`);
         return;
       }
       case 'invention': {
@@ -1151,7 +1155,12 @@ export class Presenter {
       }
     }
     await this.stageModuleEvent(e, next, events, at);
-    for (const l of told.lines) this.log(l.player, l.text);
+    if (ui().online?.projector) {
+      const line = projectorModuleLine(e, next);
+      if (line) this.log(line.player, line.text);
+    } else {
+      for (const l of told.lines) this.log(l.player, l.text);
+    }
     if (told.hold) await this.wait(told.hold);
   }
 
@@ -1162,7 +1171,7 @@ export class Presenter {
    * would pass as "no news".
    */
   private awardsTakenBack(before: GameState | null, next: GameState) {
-    for (const l of awardsUndone(before, next, (p) => this.isMe(p))) this.log(l.player, l.text);
+    if (!ui().online?.projector) for (const l of awardsUndone(before, next, (p) => this.isMe(p))) this.log(l.player, l.text);
     const holders: [string, PlayerId | null | undefined][] = [
       ['harbourmaster', next.ext.harbourmaster?.holder],
       ['richest', next.ext.rivers?.richest],

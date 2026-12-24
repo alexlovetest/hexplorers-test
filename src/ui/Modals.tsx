@@ -932,7 +932,7 @@ function MenuModal() {
     <Modal onClose={close} initialFocus={row ? `[data-row="${row}"]` : undefined}>
       {/* On desktop this is the door button's question; on phones the menu, with the toolbar,
           supply and log in it too. */}
-      <h3>{compact ? tr("Menu") : online ? tr("Leave this table?") : tr("Leave this game?")}</h3>
+      <h3>{online?.projector ? tr('Projector mode') : compact ? tr("Menu") : online ? tr("Leave this table?") : tr("Leave this game?")}</h3>
       <p className="sub">{online ? <OnlineMenuNote /> : tr("Your game is saved as you play: Continue picks it up from the menu.")}</p>
       {compact && <MenuExtras />}
       {online && <OnlineMenuFooter />}
@@ -969,11 +969,13 @@ const askLeave = (what: 'leave' | 'concede') => {
 function useOnlineMenu() {
   const online = useUI((s) => s.online);
   const over = useUI((s) => s.view?.phase === 'gameOver');
-  return { watching: !!online?.watch || !!session.presenter?.spectating, over };
+  return { watching: !!online?.watch || !!session.presenter?.spectating, projector: !!online?.projector, over };
 }
 
 function OnlineMenuNote() {
-  const { watching, over } = useOnlineMenu();
+  const tr = useT();
+  const { watching, projector, over } = useOnlineMenu();
+  if (projector) return <>{tr('The table continues when the projector leaves.')}</>;
   if (watching) return <>You’re watching: leave whenever you like.</>;
   if (over) return <>The game is over: its results stay with the room for a week.</>;
   return <>The room keeps the game. Leave, and the crew sails your seat until you’re back.</>;
@@ -981,7 +983,7 @@ function OnlineMenuNote() {
 
 function OnlineMenuFooter() {
   const tr = useT();
-  const { watching, over } = useOnlineMenu();
+  const { watching, projector, over } = useOnlineMenu();
   // (Watching, or with the game over, leaving changes nothing: no need to ask.)
   const away = () => (watching || over ? void session.leaveTable() : askLeave('leave'));
   return (
@@ -999,7 +1001,7 @@ function OnlineMenuFooter() {
         {tr("Back to title")}
       </button>
       <button className="btn gold" onClick={close}>
-        {tr("Keep playing")}
+        {tr(projector ? 'View the island' : 'Keep playing')}
       </button>
     </div>
   );

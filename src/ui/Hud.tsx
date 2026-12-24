@@ -63,19 +63,18 @@ export function PlayerPanels() {
   const watching = useUI((s) => !!s.online?.watch);
   // (Online the others are people too: their panels show them thinking as the crew's do.)
   const online = useUI((s) => s.online !== null);
+  const projector = useUI((s) => !!s.online?.projector);
   if (!view) return null;
   const spectating = replay || watching || !!session.presenter?.spectating || !!view.players[me]?.isBot;
   const mySeat: PlayerId | null = spectating ? null : me;
   return (
     <div className={`players${view.players.length >= 5 ? ' many' : ''}`} data-hud-obstacle="players">
       {view.players.map((p) => (
-        <PlayerPanel key={p.id} state={view} id={p.id} me={mySeat} thinking={!busy && (p.isBot || online) && p.id !== mySeat && isWaitingOn(view, p.id) && (mySeat === null || !awaitsAnswerFrom(view, mySeat))} />
+        <PlayerPanel key={p.id} state={view} id={p.id} me={mySeat} thinking={!projector && !busy && (p.isBot || online) && p.id !== mySeat && isWaitingOn(view, p.id) && (mySeat === null || !awaitsAnswerFrom(view, mySeat))} />
       ))}
       {/* The expansions' standing information (the guild board, the ventures, the disaster track) under the players,
           one width with them; the view's switch at the column's foot. */}
-      <ErrorBoundary name="ledger">
-        <ModuleLedger />
-      </ErrorBoundary>
+      {!projector && <ErrorBoundary name="ledger"><ModuleLedger /></ErrorBoundary>}
       <ViewToggle />
     </div>
   );
@@ -114,25 +113,28 @@ function Thinking() {
  */
 export const PlayerPanel = memo(function PlayerPanel({ state, id, me, thinking, anchor = true }: { state: GameState; id: PlayerId; me: PlayerId | null; thinking: boolean; anchor?: boolean }) {
   const tr = useT();
+  const projector = useUI((s) => !!s.online?.projector);
   const p = state.players[id];
   const hand = useHand(id);
   const pal = PLAYER_PALETTE[p.color];
   const active = state.currentPlayer === id && state.phase !== 'gameOver';
   const paired = active && isPairedTurn(state);
   // Hidden Victory Point cards are revealed to everyone once the game is over.
-  const vp = id === me || state.phase === 'gameOver' ? totalVictoryPoints(state, id) : publicVictoryPoints(state, id);
+  const withHidden = !projector && (id === me || state.phase === 'gameOver');
+  const vp = withHidden ? totalVictoryPoints(state, id) : publicVictoryPoints(state, id);
   const vpDelta = useDelta(vp, 950);
   const hidden = id === me ? totalVictoryPoints(state, id) - publicVictoryPoints(state, id) : 0;
   const avatarIdx = session.avatars[id] ?? -1;
-  const held = total(hand);
+  const held = total(hand) - (projector ? hand.oil : 0);
   // How many cards a player holds is public (which they are isn't); exceeding their wall-aware limit risks a discard.
   const limit = handLimit(state, id);
-  const many = held > limit && id !== me;
+  const many = !projector && held > limit && id !== me;
+  const cardsLabel = projector && state.options.modules.includes('guilds') ? tr('Resource and commodity cards') : tr('Resource cards');
   // Race tooltips for Longest Route (5+) and Biggest Army (3+).
   const routeLeader = state.longestRoadHolder !== null ? state.players[state.longestRoadHolder] : null;
   const routeNeed = routeLeader ? routeLeader.longestRoad + 1 : 5;
   const routeTip =
-    state.longestRoadHolder === id
+    projector ? tr('Longest Route') : state.longestRoadHolder === id
       ? `Longest Route holder (${p.longestRoad} roads · +2 VP)`
       : routeLeader
         ? `Longest continuous route · needs ${routeNeed} to take Longest Route from ${routeLeader.name}`
@@ -140,7 +142,7 @@ export const PlayerPanel = memo(function PlayerPanel({ state, id, me, thinking, 
   const armyLeader = state.largestArmyHolder !== null ? state.players[state.largestArmyHolder] : null;
   const armyNeed = armyLeader ? armyLeader.playedKnights + 1 : 3;
   const armyTip =
-    state.largestArmyHolder === id
+    projector ? tr('Biggest Army') : state.largestArmyHolder === id
       ? `Biggest Army holder (${p.playedKnights} knights · +2 VP)`
       : armyLeader
         ? `Knights played · needs ${armyNeed} to take Biggest Army from ${armyLeader.name}`
@@ -154,8 +156,8 @@ export const PlayerPanel = memo(function PlayerPanel({ state, id, me, thinking, 
   const marks = marksOf(state, id);
   const awards = state.longestRoadHolder === id || state.largestArmyHolder === id || marks.length > 0;
   // Where the points come from, as the table can see it (the hidden cards only for your own).
-  const vpParts = pointsInWords(state, id, id === me || state.phase === 'gameOver', tr.language);
-  const vpTip = `${id === me ? tr("Your points") : tr("Visible points")}: ${vpParts}`;
+  const vpParts = pointsInWords(state, id, withHidden, tr.language);
+  const vpTip = `${projector ? tr('Public points') : id === me ? tr("Your points") : tr("Visible points")}: ${vpParts}`;
   return (
     <motion.div
       layout
@@ -165,19 +167,19 @@ export const PlayerPanel = memo(function PlayerPanel({ state, id, me, thinking, 
       style={{ ['--pc' as string]: pal.ui }}
       data-anchor={anchor ? `player-${id}` : undefined}
     >
-      {anchor && id !== me && <SpeechBubble player={id} />}
+      {!projector && anchor && id !== me && <SpeechBubble player={id} />}
       <div className="avatar">
         <AvatarFace code={avatarIdx} name={p.name} color={p.color} />
         <span className="avatar-mark" title={tr('Their mark, also on their buildings')}>
           <SeatMark seat={id} color={pal.ui} size={11} />
         </span>
-        <Presence player={id} />
-        {id !== me && <SeatMenu player={id} />}
+        {!projector && <Presence player={id} />}
+        {!projector && id !== me && <SeatMenu player={id} />}
       </div>
       <div className="pname" title={id === me && p.name === 'You' ? tr('You') : p.name}>
         {id === me && p.name === 'You' ? tr('You') : p.name}
         {id === me && p.name.toLowerCase() !== 'you' && <span className="you-tag">{tr('you')}</span>}
-        {paired && <span className="paired-tag">paired</span>}
+        {!projector && paired && <span className="paired-tag">paired</span>}
         {thinking && <Thinking />}
       </div>
       <div className="vp tip" data-tip={vpTip} tabIndex={anchor ? 0 : undefined} role="img" aria-label={`${tr.format('victoryPoints', { count: vp })}: ${vpParts}`}>
@@ -190,11 +192,11 @@ export const PlayerPanel = memo(function PlayerPanel({ state, id, me, thinking, 
           )}
           <Morph>{vp}</Morph>
         </span>
-        <small>VP</small>
+        <small>{projector ? tr('VP') : 'VP'}</small>
       </div>
       <div className="pstats">
-        <span className={`stat tip${many ? ' many' : ''}`} data-tip={many ? `Resource cards: over ${limit}, so a seven costs them half` : limit > 7 ? `Resource cards (town walls raise safe limit to ${limit})` : tr("Resource cards")}>
-          <Icon name="cards" size={18} label={many ? `Resource cards, over ${limit}` : tr("Resource cards")} /> <Morph>{held}</Morph>
+        <span className={`stat tip${many ? ' many' : ''}`} data-tip={many ? `Resource cards: over ${limit}, so a seven costs them half` : !projector && limit > 7 ? `Resource cards (town walls raise safe limit to ${limit})` : cardsLabel}>
+          <Icon name="cards" size={18} label={many ? `Resource cards, over ${limit}` : cardsLabel} /> <Morph>{held}</Morph>
         </span>
         {devs && (
           <span className="stat tip" data-tip={tr("Development cards")}>
@@ -224,18 +226,18 @@ export const PlayerPanel = memo(function PlayerPanel({ state, id, me, thinking, 
         ))}
       </div>
       {/* (Online: the seat's clock, what they'd trade, the hail.) */}
-      <SeatOnline player={id} anchor={anchor} />
+      {!projector && <SeatOnline player={id} anchor={anchor} />}
       {awards && (
         <div className="pawards">
           <AnimatePresence initial={false}>
             {state.longestRoadHolder === id && (
               <motion.span key="route" className="badge-award tip" data-tip={tr("Longest Route: +2 victory points")} initial={{ opacity: 0, scale: 0.85 }} animate={{ opacity: 1, scale: 1, transition: SPRING_UI }} exit={{ opacity: 0, scale: 0.85, transition: EXIT }}>
-                <Icon name="route" size={14} /> {tr("Route +2")}
+                <Icon name="route" size={14} /> {tr(projector ? 'Longest Route' : 'Route +2')}
               </motion.span>
             )}
             {state.largestArmyHolder === id && (
               <motion.span key="army" className="badge-award tip" data-tip={tr("Biggest Army: +2 victory points")} initial={{ opacity: 0, scale: 0.85 }} animate={{ opacity: 1, scale: 1, transition: SPRING_UI }} exit={{ opacity: 0, scale: 0.85, transition: EXIT }}>
-                <Icon name="knight" size={14} /> {tr("Army +2")}
+                <Icon name="knight" size={14} /> {tr(projector ? 'Biggest Army' : 'Army +2')}
               </motion.span>
             )}
             {marks.map((m) => (
@@ -246,7 +248,7 @@ export const PlayerPanel = memo(function PlayerPanel({ state, id, me, thinking, 
           </AnimatePresence>
         </div>
       )}
-      {!anchor && (
+      {!projector && !anchor && (
         <p className="pnote">
           <SeatMark seat={id} color={pal.ui} size={12} />
           <span>
@@ -285,7 +287,7 @@ const incomes = new WeakMap<GameState, Map<PlayerId, CardCounts & { picks: numbe
 export function useIncome() {
   return useUI(
     useShallow((s) => {
-      if (!s.view) return null;
+      if (!s.view || s.online?.projector) return null;
       let mine = incomes.get(s.view);
       if (!mine) incomes.set(s.view, (mine = new Map()));
       let income = mine.get(s.me);
@@ -336,12 +338,14 @@ export function YieldPips({ per }: { per: number }) {
 }
 
 /** One of the supply's stacks: the card's icon, how many are left, and under it what your buildings draw on an average roll. */
-const BankStack = memo(function BankStack({ kind, left, income, earning, counted }: { kind: Card; left: number; income: (CardCounts & { picks: number }) | null; earning: number; counted: boolean }) {
+const BankStack = memo(function BankStack({ kind, left, income, earning, counted, projector }: { kind: Card; left: number; income: (CardCounts & { picks: number }) | null; earning: number; counted: boolean; projector: boolean }) {
   const tr = useT();
   const per = earning > 0 ? income![kind] : 0;
   const ways = Math.round(per * 36);
   // (With the counts hidden, Settings, Play, the stack says only what it is.)
-  const tip = `${tr.copy(CARD_NAMES[kind])}${counted ? `: ${left} in supply` : ''}${ways > 0 ? `; your buildings draw it ${ways} ways in 36 (about ${perRoll(per)} a roll)` : ''}`;
+  const tip = projector
+    ? tr.format('inSupply', { resource: tr.copy(CARD_NAMES[kind]), count: left })
+    : `${tr.copy(CARD_NAMES[kind])}${counted ? `: ${left} in supply` : ''}${ways > 0 ? `; your buildings draw it ${ways} ways in 36 (about ${perRoll(per)} a roll)` : ''}`;
   return (
     <div className={`bank-stack tip${counted ? '' : ' uncounted'}`} data-tip={tip} data-anchor={`bank-${kind}`} data-kind={kind} role="img" aria-label={tip}>
       <img src={asset(CARD_ICON[kind])} alt="" draggable={false} />
@@ -364,7 +368,8 @@ export function TopRight() {
   const income = useIncome();
   const extras = useSupplyExtras();
   const set = useUI((s) => s.set);
-  const counted = useUI((s) => s.settings.supplyCounts);
+  const projector = useUI((s) => !!s.online?.projector);
+  const counted = useUI((s) => !!s.online?.projector || s.settings.supplyCounts);
   if (!has) return null;
   const { all: earning, text: earned } = incomeLine(income, tr.language);
   return (
@@ -392,7 +397,7 @@ export function TopRight() {
       <div className={`bank parchment${earning > 0 ? ' with-income' : ''}${extras.length > 0 ? ' with-extras' : ''}`} data-anchor="bank" style={{ ['--cols' as string]: RESOURCES.length + (devs ? 1 : 0) }}>
         <div className="section-label">{tr("Supply")}</div>
         {RESOURCES.map((r) => (
-          <BankStack key={r} kind={r} left={bank[r]} income={income} earning={earning} counted={counted} />
+          <BankStack key={r} kind={r} left={bank[r]} income={income} earning={earning} counted={counted} projector={projector} />
         ))}
         {devs && (
           <div className="bank-stack devdeck tip" data-tip={tr("Development cards left")} data-anchor="devdeck">
@@ -401,9 +406,9 @@ export function TopRight() {
           </div>
         )}
         {extras.length > 0 && (
-          <div className="bank-extra" role="group" aria-label="Commodities and oil in the supply">
+          <div className="bank-extra" role="group" aria-label={projector ? tr('Commodities and oil in the supply') : 'Commodities and oil in the supply'}>
             {extras.map((k) => (
-              <BankStack key={k} kind={k} left={bank[k]} income={income} earning={earning} counted={counted} />
+              <BankStack key={k} kind={k} left={bank[k]} income={income} earning={earning} counted={counted} projector={projector} />
             ))}
           </div>
         )}
@@ -416,7 +421,7 @@ export function TopRight() {
           </p>
         )}
       </div>
-      <LogPanel />
+      <LogPanel projector={projector} />
     </div>
   );
 }
@@ -463,7 +468,7 @@ const LOG_OPEN = 'exploratory.logOpen';
  * Memoised: it sits inside the supply column but only depends on the log. On short or narrow
  * windows it keeps to the newest line until opened, and then lies over what is below it.
  */
-const LogPanel = memo(function LogPanel() {
+const LogPanel = memo(function LogPanel({ projector }: { projector: boolean }) {
   const tr = useT();
   const empty = useUI((s) => s.log.length === 0);
   // A few lines by default; more on request (remembered).
@@ -493,6 +498,14 @@ const LogPanel = memo(function LogPanel() {
     }
   };
   if (empty) return null;
+  if (projector) {
+    return (
+      <section className="logpanel projector-log parchment" aria-label={tr('Recent events')}>
+        <h2>{tr('Recent events')}</h2>
+        <LogEntries limit={4} />
+      </section>
+    );
+  }
   return (
     <div className={`logpanel parchment${open ? ' open' : ''}${easing ? ' easing' : ''}`}>
       <LogEntries />

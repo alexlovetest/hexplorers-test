@@ -1,4 +1,4 @@
-# Hexplorers 0.3 · Primera etapa del modo proyector
+# Hexplorers 0.3 · Modo proyector
 
 ## Cierre de la 0.2
 
@@ -17,5 +17,11 @@
 
 - `feature/projector-mode` parte de `v0.2.0`. El anfitrión copia `/p/CODE` desde la sala cuando se permiten espectadores. La pantalla abre una sesión invitada propia, espera el comienzo y usa el tablero y las animaciones existentes.
 - El saludo fija el acceso de solo lectura. La sala aplica el permiso de espectadores y las revocaciones vigentes. El proyector usa la visibilidad del espectador y excluye chat, datos de cuenta, decisiones privadas y la repetición íntegra. [Decisiones de arquitectura](docs/roadmap.md#4-pantalla-compartida-para-proyector--03)
-- Las pruebas dirigidas cubren admisión, mensajes rechazados, revocación, privacidad con niebla y cartas ocultas, reconexión, recuperación de la sala y resultados. Queda pendiente la aceptación visual en dos pantallas y el trabajo cinematográfico. [Pruebas de sala](tests/server/projector.test.ts) · [Piloto Node](tests/server/local-multiplayer.test.ts)
+- Las pruebas dirigidas cubren admisión, mensajes rechazados, revocación, privacidad con niebla y cartas ocultas, reconexión, recuperación de la sala y resultados. El usuario validó manualmente el acceso por `/p/CODE`. [Pruebas de sala](tests/server/projector.test.ts) · [Piloto Node](tests/server/local-multiplayer.test.ts)
 - El arranque del navegador ahora reconoce la ruta directa `/p/CODE` y utiliza el mismo patrón que el lector de enlaces. [Regresión de navegación](tests/online/identity.test.ts)
+
+## Segunda etapa de la 0.3
+
+- Vista pública de escritorio con jugador activo, turno y fase. Los paneles muestran nombres, avatares, colores, puntos públicos, cantidades de cartas y titulares de la Ruta más larga y el Ejército más grande. La reserva y el registro breve de acontecimientos públicos usan los componentes existentes y dejan libre el espacio del tablero.
+- El tablero mantiene sus animaciones. La tirada se muestra desde los eventos recibidos o desde la vista pública al entrar, cuando la sala aún conserva los dados de ese turno. Si el navegador entra entre tiradas y la vista ya no contiene los dados anteriores, el indicador aparece con la siguiente tirada.
+- Pasaron 58 pruebas dirigidas, ambos chequeos de tipos y la compilación del cliente y del servidor. Las pruebas de renderizado cubren el estado de partida en español e inglés, los paneles, la reserva, la tirada y el registro neutral. El piloto sirve la compilación en `127.0.0.1:8787` para la aceptación visual en pantalla grande. [Pruebas del HUD](tests/projectorHud.test.ts)

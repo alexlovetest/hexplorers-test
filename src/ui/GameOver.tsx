@@ -93,6 +93,7 @@ export function GameOverModal() {
   const me = useUI((s) => s.me);
   const replay = useUI((s) => s.replay !== null);
   const watching = useUI((s) => !!s.online?.watch);
+  const projector = useUI((s) => !!s.online?.projector);
   // Online, the room's count of each seat's points: a seat's view never shows the others' hidden cards.
   const roomPoints = useUI((s) => s.online?.points);
   const [again, setAgain] = useState(false);
@@ -119,15 +120,18 @@ export function GameOverModal() {
   const rows = view.players
     .map((p) => {
       const b = victoryBreakdown(view, p.id);
-      const total = roomPoints?.[p.id] ?? b.total;
+      const total = projector ? b.total - b.victoryCards : roomPoints?.[p.id] ?? b.total;
       // (What the room counted beyond what this view shows is hidden Victory Point cards.)
-      return { p, b: { ...b, total, victoryCards: b.victoryCards + Math.max(0, total - b.total) } };
+      return { p, b: { ...b, total, victoryCards: projector ? 0 : b.victoryCards + Math.max(0, total - b.total) } };
     })
-    .sort((a, b) => b.b.total - a.b.total);
+    .sort((a, b) => (projector ? Number(b.p.id === winner) - Number(a.p.id === winner) : 0) || b.b.total - a.b.total);
   // The expansions' points (seats, foundries, wagons, awards, prisoners…) get a column of their own,
   // and the development cards' columns show only where the game has them.
   const expansions = view.options.modules.length > 0;
-  const columns = COLUMNS.filter(([name]) => !expansions || (name === 'Biggest Army' ? rows.some((r) => r.b.largestArmy) : name === 'Victory Point cards' ? rows.some((r) => r.b.victoryCards > 0) : true));
+  const columns = COLUMNS.filter(([name]) => {
+    if (projector && name === 'Victory Point cards') return false;
+    return !expansions || (name === 'Biggest Army' ? rows.some((r) => r.b.largestArmy) : name === 'Victory Point cards' ? rows.some((r) => r.b.victoryCards > 0) : true);
+  });
   const extra = (b: ReturnType<typeof victoryBreakdown>) => b.buildingExtra + b.modules;
   const viewIsland = () => useUI.getState().set({ modal: null });
   return (
@@ -139,10 +143,10 @@ export function GameOverModal() {
         <span className="results-emblem" aria-hidden>
           <LineIcon name={winner === null ? 'flag' : iWon ? 'trophy' : 'crown'} size={28} />
         </span>
-        <h3>{winner === null ? tr("The island is lost.") : iWon ? tr("Victory! The island is yours.") : tr.format('gameWinner', { player: view.players[winner].name })}</h3>
+        <h3>{winner === null ? tr(projector ? 'The island was lost' : 'The island is lost.') : iWon ? tr("Victory! The island is yours.") : tr.format('gameWinner', { player: view.players[winner].name })}</h3>
       </div>
       <p className="sub">
-        {winner === null ? `Pollution has taken it after ${view.turn} turns, and nobody wins.${steward !== null ? ` ${view.players[steward].name}, the Steward, is honoured.` : ''}` : tr.format('finalTurns', { count: view.turn })}
+        {winner === null && !projector ? `Pollution has taken it after ${view.turn} turns, and nobody wins.${steward !== null ? ` ${view.players[steward].name}, the Steward, is honoured.` : ''}` : tr.format('finalTurns', { count: view.turn })}
       </p>
       <div className="standings-wrap">
         <table className="standings">
@@ -161,7 +165,7 @@ export function GameOverModal() {
                   <span className="standings-name">{tr("Expansions")}</span>
                 </th>
               )}
-              <th scope="col">{tr("Total")}</th>
+              <th scope="col">{tr(projector ? 'Public points' : 'Total')}</th>
             </tr>
           </thead>
           <tbody>
@@ -217,7 +221,7 @@ export function GameOverModal() {
           {tr("Back to title")}
         </button>
         {/* (Online the game was the room's: the next voyage is the room's to make, for the same table, and its replay the room's to offer. Spectators from the quay can watch or share, never hijack Sail again.) */}
-        {session.room && (
+        {session.room && !projector && (
           <>
             {!useUI.getState().online?.watch && (
               <button

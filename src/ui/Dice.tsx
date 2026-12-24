@@ -8,6 +8,8 @@ import { PLAYER_PALETTE } from '../render/board/pieces';
 import { EVENT_INK, EVENT_NAME, EVENT_PATH, VALUE_EVENT } from '../render/fx/eventDie';
 import type { EventFace } from '../engine/modules/guilds/types';
 import { THROW_TIME } from '../render/fx/dice3d';
+import { useT } from '../i18n';
+import { projectorSnapshotRoll } from '../game/projector';
 
 /** Pips on a 3×3 grid (column, row) for each face. */
 export const PIPS: Record<number, [number, number][]> = {
@@ -98,7 +100,14 @@ export function EventDieIcon({ face }: { face: EventFace }) {
  * real ones come to rest.
  */
 export function RollIndicator() {
+  const tr = useT();
   const roll = useUI((s) => s.diceRoll);
+  const projector = useUI((s) => !!s.online?.projector);
+  const snapshot = useUI(useShallow((s) => s.online?.projector ? projectorSnapshotRoll(s.view) : null));
+  const [snapshotRoll, setSnapshotRoll] = useState(snapshot);
+  useEffect(() => {
+    if (!roll && snapshot) setSnapshotRoll(snapshot);
+  }, [roll, snapshot]);
   const me = useUI((s) => s.me);
   const speed = useUI(speedOf);
   const reduce = !!useReducedMotionConfig();
@@ -127,37 +136,44 @@ export function RollIndicator() {
       clearTimeout(done);
     };
   }, [roll, reduce]);
-  const who = shown?.player;
+  const displayed = shown ?? (projector ? snapshotRoll : null);
+  const who = displayed?.player;
   const player = useUI(
     useShallow((s) => {
       const p = who !== undefined && s.view ? s.view.players[who] : undefined;
       return p ? { name: p.name, color: p.color } : undefined;
     }),
   );
-  const total = shown && !rolling ? shown.dice[0] + shown.dice[1] : null;
-  const [a, b] = rolling ? spin : (shown?.dice ?? [0, 0]);
+  const total = displayed && !rolling ? displayed.dice[0] + displayed.dice[1] : null;
+  const [a, b] = rolling ? spin : (displayed?.dice ?? [0, 0]);
   const event = (rolling ? roll : shown)?.event;
   const face = rolling ? VALUE_EVENT[(spin[0] - 1) % 6] : event?.face;
   const cardTotal = !!event?.independentRed;
-  const label = shown && player ? `Last roll: ${player.name} ${shown.event?.independentRed ? 'drew card total' : 'rolled'} ${shown.dice[0] + shown.dice[1]} (${shown.dice[0]} and ${shown.dice[1]})` + (shown.event ? `, red die ${shown.event.red}, ${EVENT_NAME[shown.event.face]}` : '') : 'No roll yet';
+  const label = projector
+    ? displayed && player
+      ? tr.format('lastRoll', { player: player.name, total: displayed.dice[0] + displayed.dice[1], first: displayed.dice[0], second: displayed.dice[1] }) +
+        (shown?.event ? ` · ${tr.format('rollEvent', { event: tr.copy(EVENT_NAME[shown.event.face]), red: shown.event.red })}` : '')
+      : tr('No roll yet')
+    : shown && player ? `Last roll: ${player.name} ${shown.event?.independentRed ? 'drew card total' : 'rolled'} ${shown.dice[0] + shown.dice[1]} (${shown.dice[0]} and ${shown.dice[1]})` + (shown.event ? `, red die ${shown.event.red}, ${EVENT_NAME[shown.event.face]}` : '') : 'No roll yet';
   return (
     <div
-      className={`roll-chip ${total === 7 ? 'seven' : ''} ${shown || rolling ? '' : 'idle'}`}
+      className={`roll-chip ${total === 7 ? 'seven' : ''} ${displayed || rolling ? '' : 'idle'}`}
       data-hud-obstacle="roll"
       role="img"
       aria-label={label}
       style={{ ['--who' as string]: player ? PLAYER_PALETTE[player.color].ui : 'transparent' }}
       // (Your own roll: online, a dice skin you show dresses its dice; see styles/online.css.)
-      data-mine={(rolling ? roll : shown)?.player === me ? '' : undefined}
+      data-mine={!projector && (rolling ? roll : shown)?.player === me ? '' : undefined}
     >
+      {projector && <span className="projector-roll-label" aria-hidden>{tr('Last roll')}</span>}
       <MiniDie value={a} rolling={rolling} red={!!event && !cardTotal} />
       <MiniDie value={b} rolling={rolling} />
-      <span className={`roll-sum${cardTotal ? ' card-total' : ''}`} data-caption={cardTotal ? 'card total' : undefined}>
+      <span className={`roll-sum${cardTotal ? ' card-total' : ''}`} data-caption={cardTotal ? (projector ? tr('Card total') : 'card total') : undefined}>
         <Morph duration={380}>{total === null ? '–' : String(total)}</Morph>
       </span>
       {event && face && <>
         {cardTotal && <span className="roll-divider" />}
-        <span className={`mini-die event-die ${rolling ? 'rolling' : ''}`} title={`${EVENT_NAME[face]} · red ${event.red}`}><EventDieIcon face={face} /></span>
+        <span className={`mini-die event-die ${rolling ? 'rolling' : ''}`} title={projector ? tr.format('rollEvent', { event: tr.copy(EVENT_NAME[face]), red: event.red }) : `${EVENT_NAME[face]} · red ${event.red}`}><EventDieIcon face={face} /></span>
         {cardTotal && <MiniDie value={rolling ? spin[0] : event.red} rolling={rolling} red />}
       </>}
     </div>

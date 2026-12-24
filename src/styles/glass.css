@@ -472,6 +472,23 @@
 /* No roll beside it: the prompt alone, in the middle of the bar, its sides even (not set at the left of a wide pill). */
 :root[data-look='glass'] .status-bar:not(:has(.roll-chip:not(.idle))) { padding-right: 20px; }
 :root[data-look='glass'] .status-bar:not(:has(.roll-chip:not(.idle))) .hintbar { text-align: center; }
+
+:root[data-look='glass'] .projector:not(.compact) .status-bar {
+  left: calc(var(--players-w) + 2 * var(--edge));
+  right: calc(var(--actions-w) + 2 * var(--edge));
+  width: fit-content;
+  height: auto;
+  min-width: 0;
+  padding: 6px 10px;
+}
+
+:root[data-look='glass'] .projector .status-bar .projector-status {
+  padding: 0 6px;
+}
+
+:root[data-look='glass'] .projector-roll-label { color: var(--ink); }
+:root[data-look='glass'] .projector .players .player-panel .pname { font-size: clamp(16px, 1.15vw, 22px); }
+
 :root[data-look='glass'] .roll-chip .mini-die {
   width: 28px;
   height: 28px;

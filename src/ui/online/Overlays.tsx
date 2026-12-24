@@ -23,8 +23,11 @@ import { offerAgain, offerWords, owedKey } from '../../online/table';
 import { REACTION_WORDS } from '../../online/words';
 import { fromEvents, markOf, sinceMark, type Mark } from '../../online/away';
 import { turnTone } from '../../app/chromeTint';
+import { projectorStatus } from '../../game/projector';
+import { PLAYER_PALETTE } from '../../render/board/pieces';
 import { CloseIcon, LineIcon } from '../LineIcons';
 import { Morph } from '../Morph';
+import { SeatMark } from '../SeatMark';
 import { ReactionIcon } from './ReactionIcon';
 import { HailButton } from './Seat';
 import { AwaySummary } from './AwaySummary';
@@ -44,6 +47,30 @@ export function LinkPill({ inline = false }: { inline?: boolean }) {
         </motion.div>
       )}
     </AnimatePresence>
+  );
+}
+
+export function ProjectorStatus() {
+  const tr = useT();
+  const view = useUI((s) => s.view);
+  const room = useOnline((s) => s.room?.phase);
+  const paused = useOnline((s) => !!s.timers?.paused);
+  if (!view) return null;
+  const { stage, player, phase } = projectorStatus(view, room);
+  const winner = view.phase === 'gameOver' && view.winner !== null ? view.players[view.winner] : null;
+  return (
+    <div className="hintbar projector-status" data-hud-obstacle="projector-status" role="status" aria-atomic="true">
+      <span>{tr.text(stage)}</span>
+      {player && (
+        <strong className="projector-active" title={player.name}>
+          <SeatMark seat={player.id} color={PLAYER_PALETTE[player.color].ui} size={16} />
+          <span>{tr.format('activePlayer', { player: player.name })}</span>
+        </strong>
+      )}
+      <span>{tr(phase)}</span>
+      {winner && <strong>{tr.format('gameWinner', { player: winner.name })}</strong>}
+      {paused && player && <span>{tr('Clock paused')}</span>}
+    </div>
   );
 }
 
@@ -107,15 +134,16 @@ function PauseAsk() {
 }
 
 /** A new version is out: this page can't follow the room any more until it reloads. */
-function UpgradeCard() {
+function UpgradeCard({ projector = false }: { projector?: boolean }) {
+  const tr = useT();
   const upgrade = useOnline((s) => s.upgrade);
   if (!upgrade) return null;
   return (
     <div className="away-card parchment" role="alert">
-      <span>A new version is out</span>
+      <span>{projector ? tr('A new version is out') : 'A new version is out'}</span>
       <button className="btn gold small" onClick={() => location.reload()}>
         <LineIcon name="refresh" size={16} />
-        Reload
+        {projector ? tr('Reload') : 'Reload'}
       </button>
     </div>
   );
@@ -374,9 +402,17 @@ function useTableNews() {
 }
 
 /** Everything an online table shows over the game's HUD (`inline`: in a phone's status column, under the hint). */
-export default function OnlineHud({ inline = false }: { inline?: boolean }) {
+export default function OnlineHud({ inline = false, projector = false }: { inline?: boolean; projector?: boolean }) {
   useWakeLock();
   useTableNews();
+  if (projector) {
+    return (
+      <div className={`online-hud projector-link${inline ? ' inline' : ''}`}>
+        <LinkPill inline={inline} />
+        <UpgradeCard projector />
+      </div>
+    );
+  }
   return (
     <div className={`online-hud${inline ? ' inline' : ''}`} data-hud-obstacle="online">
       <PausedPill />
