@@ -1,3 +1,4 @@
+import { LANGUAGES, LANGUAGE_NAMES, setLanguage, useT, type Language } from '../i18n';
 // Settings, in five tabs. Loaded on demand (see Modals.tsx).
 
 import { useRef, useState, type ReactNode } from 'react';
@@ -62,6 +63,7 @@ const QUALITY_NOTE: Record<Quality, string> = {
 };
 
 export function SettingsModal() {
+  const tr = useT();
   const settings = useUI((s) => s.settings);
   const active = useUI((s) => s.quality);
   const inGame = useUI((s) => s.screen === 'game');
@@ -126,7 +128,7 @@ export function SettingsModal() {
     <div className={`seg${disabled ? ' disabled' : ''}`}>
       {opts.map(([k, l]) => (
         <button key={String(k)} type="button" className={v === k ? 'on' : ''} aria-pressed={v === k} disabled={disabled} onClick={() => (v !== k && sfx.play('click', { volume: 0.62 }), on(k))}>
-          {l}
+          {tr.copy(l)}
         </button>
       ))}
     </div>
@@ -137,7 +139,7 @@ export function SettingsModal() {
       {opts.map(([k, l, icon]) => (
         <button key={k} type="button" className={`tile${v === k ? ' on' : ''}`} aria-pressed={v === k} onClick={() => (v !== k && sfx.play('click', { volume: 0.65 }), on(k))}>
           <LineIcon name={icon} size={24} />
-          <span>{l}</span>
+          <span>{tr.copy(l)}</span>
         </button>
       ))}
     </div>
@@ -147,9 +149,9 @@ export function SettingsModal() {
       <LineIcon name={icon} size={20} />
       <span className="slider-label">{label}</span>
       {/* (--v: how far along, for the track's fill where the slider is drawn by ui.css, on a touch screen.) */}
-      <input type="range" aria-label={`${label} volume`} min={0} max={1} step={0.05} value={value} disabled={disabled} style={{ ['--v' as string]: value }} onChange={(e) => on(Number(e.target.value))} />
+      <input type="range" aria-label={tr.format('volume', { label })} min={0} max={1} step={0.05} value={value} disabled={disabled} style={{ ['--v' as string]: value }} onChange={(e) => on(Number(e.target.value))} />
       <span className="field-value">
-        <Morph>{disabled ? 'Off' : `${Math.round(value * 100)}%`}</Morph>
+        <Morph>{disabled ? tr("Off") : `${Math.round(value * 100)}%`}</Morph>
       </span>
     </label>
   );
@@ -171,21 +173,26 @@ export function SettingsModal() {
   // then show what is drawn, off, and say why, while the choice for High and Ultra is kept.)
   const blurStep = effectsOn ? BLUR_STEPS.reduce((a, b) => (Math.abs(b[0] - settings.blur) < Math.abs(a[0] - settings.blur) ? b : a))[0] : 0;
   const stillCamera = reducedMotion();
-  const blurNote = !effectsOn ? 'High and Ultra quality only' : stillCamera ? 'Off while motion is reduced' : 'Fast camera sweeps streak slightly';
+  const blurNote = !effectsOn ? tr("High and Ultra quality only") : stillCamera ? tr("Off while motion is reduced") : tr("Fast camera sweeps streak slightly");
   return (
     <Modal onClose={closeBack} width={560}>
-      <h3>Settings</h3>
+      <h3>{tr('Settings')}</h3>
+      {field('access', tr('Language'), seg<Language>(
+        LANGUAGES.map((language) => [language, LANGUAGE_NAMES[language]]),
+        tr.language,
+        setLanguage,
+      ))}
       <Tabs<SettingsTab>
-        label="Settings"
+        label={tr("Settings")}
         idBase="settings"
         value={tab}
         onChange={showTab}
         items={[
-          { id: 'look', label: 'Look', icon: 'look' },
-          { id: 'play', label: 'Play', icon: 'play' },
-          { id: 'controls', label: 'Controls', icon: 'keyboard' },
-          { id: 'sound', label: 'Sound', icon: 'sound' },
-          { id: 'access', label: 'Access', icon: 'access' },
+          { id: 'look', label: tr("Look"), icon: 'look' },
+          { id: 'play', label: tr("Play"), icon: 'play' },
+          { id: 'controls', label: tr("Controls"), icon: 'keyboard' },
+          { id: 'sound', label: tr("Sound"), icon: 'sound' },
+          { id: 'access', label: tr("Access"), icon: 'access' },
         ]}
       />
       <TabPanel page={tab} idBase="settings" tab={tab} className="settings">
@@ -193,89 +200,89 @@ export function SettingsModal() {
           <>
             {field(
               'look',
-              'Quality',
-              seg<Settings['quality']>([['auto', 'Auto'], ['low', 'Low'], ['medium', 'Medium'], ['high', 'High'], ['ultra', 'Ultra']], settings.quality, (quality) => upd({ quality })),
+              tr("Quality"),
+              seg<Settings['quality']>([['auto', tr("Auto")], ['low', tr("Low")], ['medium', tr("Medium")], ['high', tr("High")], ['ultra', tr("Ultra")]], settings.quality, (quality) => upd({ quality })),
               <>
-                {settings.quality === 'auto' && `${QUALITY_NAME[active]}, chosen for this device. `}
-                {QUALITY_NOTE[active]}
+                {settings.quality === 'auto' && tr.format('chosenQuality', { quality: tr.copy(QUALITY_NAME[active]) }) + ' '}
+                {tr.copy(QUALITY_NOTE[active])}
                 {/* (Said with the rest of the note, in the same ink: a second, coloured paragraph made the
                     first tab read as a warning before anything was changed.) */}
-                {inGame && ' A change pauses play for a few seconds while the island is prepared.'}
+                {inGame && " " + tr("A change pauses play for a few seconds while the island is prepared.")}
               </>,
             )}
             {field(
               'look',
-              'Interface',
+              tr("Interface"),
               tiles<Settings['look']>(
                 [
-                  ['glass', 'Sea Glass', 'image'],
-                  ['parchment', 'Parchment', 'book'],
+                  ['glass', tr("Sea Glass"), 'image'],
+                  ['parchment', tr("Parchment"), 'book'],
                 ],
                 settings.look,
                 (look) => upd({ look }),
               ),
-              settings.look === 'glass' ? 'Clear glass over the island that follows the sky: light by day, dark at night.' : 'Paper panels and wooden buttons, as the first releases looked.',
+              settings.look === 'glass' ? tr("Clear glass over the island that follows the sky: light by day, dark at night.") : tr("Paper panels and wooden buttons, as the first releases looked."),
             )}
             {field(
               'sun',
-              'Sky',
+              tr("Sky"),
               <>
                 {tiles<'daytime' | 'dynamic' | 'fixed'>(
                   [
-                    ['daytime', 'Day only', 'sun'],
-                    ['dynamic', 'Day and night', 'dayNight'],
-                    ['fixed', 'Set time', 'clock'],
+                    ['daytime', tr("Day only"), 'sun'],
+                    ['dynamic', tr("Day and night"), 'dayNight'],
+                    ['fixed', tr("Set time"), 'clock'],
                   ],
                   skyMode as 'daytime' | 'dynamic' | 'fixed',
                   (m) => upd({ timeOfDay: m === 'fixed' ? (fixedSky ? settings.timeOfDay : 'golden') : m }),
                 )}
                 {fixedSky && <div className="tiles-sub">{tiles(SKY_FIXED, settings.timeOfDay, (timeOfDay) => upd({ timeOfDay }))}</div>}
               </>,
-              settings.timeOfDay === 'dynamic' ? 'The sun moves with the turns: a full day and night about every ten rounds.' : settings.timeOfDay === 'daytime' ? 'The sun moves with the turns but never sets.' : 'The light stays as it is all game.',
+              settings.timeOfDay === 'dynamic' ? tr("The sun moves with the turns: a full day and night about every ten rounds.") : settings.timeOfDay === 'daytime' ? tr("The sun moves with the turns but never sets.") : tr("The light stays as it is all game."),
             )}
-            {field('changing', 'Weather', tiles(WEATHER_OPTIONS, settings.weather, (weather) => upd({ weather })), WEATHER_NOTE[settings.weather])}
+            {field('changing', tr("Weather"), tiles(WEATHER_OPTIONS, settings.weather, (weather) => upd({ weather })), tr.copy(WEATHER_NOTE[settings.weather]))}
             {/* (Below High, why both are off is said once, for the pair, rather than under each.) */}
-            <div className={`subgroup${effectsOn ? '' : ' disabled'}`} role="group" aria-label="Camera effects" aria-describedby={effectsOn ? undefined : 'settings-effects-note'}>
+            <div className={`subgroup${effectsOn ? '' : ' disabled'}`} role="group" aria-label={tr("Camera effects")} aria-describedby={effectsOn ? undefined : 'settings-effects-note'}>
               {!effectsOn && (
                 <p className="subgroup-note" id="settings-effects-note">
                   <LineIcon name="lock" size={16} />
-                  High and Ultra quality only
+                  {tr("High and Ultra quality only")}
                 </p>
               )}
-              {field('focus', 'Depth of field', seg<number>(BLUR_STEPS, blurStep, (blur) => upd({ blur }), !effectsOn), effectsOn ? 'Softens what is far from the middle of the view.' : undefined)}
-              {toggle('motion', 'Motion blur', effectsOn ? blurNote : 'Streaks the view on fast camera sweeps', settings.motionBlur && effectsOn && !stillCamera, (motionBlur) => upd({ motionBlur }), !effectsOn || stillCamera)}
+              {field('focus', tr("Depth of field"), seg<number>(BLUR_STEPS, blurStep, (blur) => upd({ blur }), !effectsOn), effectsOn ? tr("Softens what is far from the middle of the view.") : undefined)}
+              {toggle('motion', tr("Motion blur"), effectsOn ? blurNote : tr("Streaks the view on fast camera sweeps"), settings.motionBlur && effectsOn && !stillCamera, (motionBlur) => upd({ motionBlur }), !effectsOn || stillCamera)}
             </div>
           </>
         )}
         {tab === 'play' && (
           <>
-            {field('speed', 'Animation speed', seg<number>([[0.6, 'Relaxed'], [1, 'Normal'], [1.6, 'Brisk'], [2.5, 'Fast']], settings.animationSpeed, (animationSpeed) => upd({ animationSpeed })))}
+            {field('speed', tr("Animation speed"), seg<number>([[0.6, tr("Relaxed")], [1, tr("Normal")], [1.6, tr("Brisk")], [2.5, tr("Fast")]], settings.animationSpeed, (animationSpeed) => upd({ animationSpeed })))}
             {field(
               'crew',
-              'Other players',
-              seg<Settings['botPace']>([['quick', 'Quick'], ['normal', 'Normal'], ['relaxed', 'Unhurried']], settings.botPace, (botPace) => upd({ botPace })),
-              'How long the others take over each move.',
+              tr("Other players"),
+              seg<Settings['botPace']>([['quick', tr("Quick")], ['normal', tr("Normal")], ['relaxed', tr("Unhurried")]], settings.botPace, (botPace) => upd({ botPace })),
+              tr("How long the others take over each move."),
             )}
             {field(
               'clock',
-              'Time to answer an offer',
-              seg<Settings['offerTimer']>([[30, '30 seconds'], [60, '60 seconds'], [0, 'No limit']], settings.offerTimer, (offerTimer) => upd({ offerTimer })),
-              settings.offerTimer ? 'Unanswered offers are declined after this long (paused while a window is open).' : 'Offers wait for your answer, however long you take.',
+              tr("Time to answer an offer"),
+              seg<Settings['offerTimer']>([[30, tr("30 seconds")], [60, tr("60 seconds")], [0, tr("No limit")]], settings.offerTimer, (offerTimer) => upd({ offerTimer })),
+              settings.offerTimer ? tr("Unanswered offers are declined after this long (paused while a window is open).") : tr("Offers wait for your answer, however long you take."),
             )}
-            {field('book', 'Announcements', seg<Settings['bannerTime']>([['short', 'Brief'], ['normal', 'Normal'], ['long', 'Longer']], settings.bannerTime, (bannerTime) => upd({ bannerTime })), 'How long the ribbons across the top stay up.')}
+            {field('book', tr("Announcements"), seg<Settings['bannerTime']>([['short', tr("Brief")], ['normal', tr("Normal")], ['long', tr("Longer")]], settings.bannerTime, (bannerTime) => upd({ bannerTime })), tr("How long the ribbons across the top stay up."))}
             <div className="toggle-list">
-              {toggle('odds', 'Show odds', 'What tiles and building spots yield, as you point or press', settings.showProbabilities, (showProbabilities) => upd({ showProbabilities }))}
-              {toggle('turn', 'Confirm ending a turn', 'End turn asks for a second press', settings.confirmEndTurn, (confirmEndTurn) => upd({ confirmEndTurn }))}
-              {toggle('chat', 'Mute table talk', 'The others’ lines stay in the table talk panel, without bubbles or a badge', settings.chatMuted, (chatMuted) => upd({ chatMuted }))}
-              {toggle('odds', 'Show the supply’s counts', 'How many of each resource are left in the supply', settings.supplyCounts, (supplyCounts) => upd({ supplyCounts }))}
-              {toggle('check', 'Confirm placements', 'A click shows the piece first: click again, or press the button, to place it (touch always asks)', settings.confirmPlace, (confirmPlace) => upd({ confirmPlace }))}
-              {toggle('hand', 'Pass wagon auctions that can’t reach you', 'With Wagon Trains: when nowhere the wagon could go touches your pieces, you pass without being asked', settings.autoPassWagon, (autoPassWagon) => upd({ autoPassWagon }))}
+              {toggle('odds', tr("Show odds"), tr("What tiles and building spots yield, as you point or press"), settings.showProbabilities, (showProbabilities) => upd({ showProbabilities }))}
+              {toggle('turn', tr("Confirm ending a turn"), tr("End turn asks for a second press"), settings.confirmEndTurn, (confirmEndTurn) => upd({ confirmEndTurn }))}
+              {toggle('chat', tr("Mute table talk"), tr("The others’ lines stay in the table talk panel, without bubbles or a badge"), settings.chatMuted, (chatMuted) => upd({ chatMuted }))}
+              {toggle('odds', tr("Show the supply’s counts"), tr("How many of each resource are left in the supply"), settings.supplyCounts, (supplyCounts) => upd({ supplyCounts }))}
+              {toggle('check', tr("Confirm placements"), tr("A click shows the piece first: click again, or press the button, to place it (touch always asks)"), settings.confirmPlace, (confirmPlace) => upd({ confirmPlace }))}
+              {toggle('hand', tr("Pass wagon auctions that can’t reach you"), tr("With Wagon Trains: when nowhere the wagon could go touches your pieces, you pass without being asked"), settings.autoPassWagon, (autoPassWagon) => upd({ autoPassWagon }))}
             </div>
             {field(
               'star',
-              'Bounty and Learning picks',
-              seg<'ask' | Resource>([['ask', 'Ask'], ...RESOURCES.map((r): [Resource, string] => [r, CARD_NAMES[r]])], settings.pickResource ?? 'ask', (x) => upd({ pickResource: x === 'ask' ? null : x })),
-              settings.pickResource ? `With Sea Lanes or the guilds: ${CARD_NAMES[settings.pickResource].toLowerCase()} is taken without asking whenever the supply has enough.` : 'With Sea Lanes or the guilds: you choose each time.',
+              tr("Bounty and Learning picks"),
+              seg<'ask' | Resource>([['ask', tr("Ask")], ...RESOURCES.map((r): [Resource, string] => [r, tr.copy(CARD_NAMES[r])])], settings.pickResource ?? 'ask', (x) => upd({ pickResource: x === 'ask' ? null : x })),
+              settings.pickResource ? tr.format('pickResource', { resource: tr.copy(CARD_NAMES[settings.pickResource]).toLowerCase() }) : tr("With Sea Lanes or the guilds: you choose each time."),
             )}
           </>
         )}
@@ -289,14 +296,14 @@ export function SettingsModal() {
               return (
                 <button type="button" className={`mute-btn${muted ? ' on' : ''}`} aria-keyshortcuts={muteKey || undefined} onClick={() => setMuted(!muted)}>
                   <LineIcon name={muted ? 'muted' : 'sound'} size={22} />
-                  <Morph>{muted ? 'Sound is off. Turn it on' : 'Mute all sound'}</Morph>
+                  <Morph>{muted ? tr("Sound is off. Turn it on") : tr("Mute all sound")}</Morph>
                   {muteKey && <kbd aria-hidden>{muteKey}</kbd>}
                 </button>
               );
             })()}
             <div className="slider-list">
-              {slider('sound', 'Effects', settings.sound, (sound) => upd({ sound }), muted)}
-              {slider('music', 'Music and ambience', settings.music, (music) => upd({ music }), muted)}
+              {slider('sound', tr("Effects"), settings.sound, (sound) => upd({ sound }), muted)}
+              {slider('music', tr("Music and ambience"), settings.music, (music) => upd({ music }), muted)}
             </div>
           </>
         )}
@@ -304,40 +311,40 @@ export function SettingsModal() {
           <>
             {field(
               'textSize',
-              'Interface size',
+              tr("Interface size"),
               <div className="seg size-seg">
                 {(
                   [
-                    [0.9, 'Compact'],
-                    [1, 'Standard'],
-                    [1.12, 'Large'],
-                    [1.25, 'Largest'],
+                    [0.9, tr("Compact")],
+                    [1, tr("Standard")],
+                    [1.12, tr("Large")],
+                    [1.25, tr("Largest")],
                   ] as [number, string][]
                 ).map(([k, l], i) => (
                   <button key={k} type="button" className={settings.uiScale === k ? 'on' : ''} aria-pressed={settings.uiScale === k} onClick={() => upd({ uiScale: k })}>
                     <span className="size-glyph" style={{ fontSize: 13 + i * 3 }} aria-hidden>
                       A
                     </span>
-                    {l}
+                    {tr.copy(l)}
                   </button>
                 ))}
               </div>,
-              effectiveScale(settings.uiScale) < settings.uiScale ? 'This window is too small for that size; it applies as far as the window allows.' : undefined,
+              effectiveScale(settings.uiScale) < settings.uiScale ? tr("This window is too small for that size; it applies as far as the window allows.") : undefined,
             )}
-            {field('motion', 'Reduce motion', seg<Settings['reduceMotion']>([['system', 'As my device'], ['on', 'On'], ['off', 'Off']], settings.reduceMotion, (reduceMotion) => upd({ reduceMotion })))}
+            {field('motion', tr("Reduce motion"), seg<Settings['reduceMotion']>([['system', tr("As my device")], ['on', tr("On")], ['off', tr("Off")]], settings.reduceMotion, (reduceMotion) => upd({ reduceMotion })))}
             {field(
               'bright',
-              'High contrast',
-              seg<Settings['highContrast']>([['system', 'As my device'], ['on', 'On'], ['off', 'Off']], settings.highContrast, (highContrast) => upd({ highContrast })),
-              'Solid panels, higher-contrast text and stronger outlines.',
+              tr("High contrast"),
+              seg<Settings['highContrast']>([['system', tr("As my device")], ['on', tr("On")], ['off', tr("Off")]], settings.highContrast, (highContrast) => upd({ highContrast })),
+              tr("Solid panels, higher-contrast text and stronger outlines."),
             )}
             {field(
               'crew',
-              'Player colours',
-              seg<Settings['palette']>([['standard', 'Standard'], ['colorblind', 'Colour-blind safe']], settings.palette, (palette) => upd({ palette })),
-              'Told apart with any colour vision in solo games, from your next game. Each player also has a mark of their own.',
+              tr("Player colours"),
+              seg<Settings['palette']>([['standard', tr("Standard")], ['colorblind', tr("Colour-blind safe")]], settings.palette, (palette) => upd({ palette })),
+              tr("Told apart with any colour vision in solo games, from your next game. Each player also has a mark of their own."),
             )}
-            <div className="toggle-list">{toggle('bright', 'Bright pieces', 'Pieces stay fully lit at night and in shade', settings.brightPieces, (brightPieces) => upd({ brightPieces }))}</div>
+            <div className="toggle-list">{toggle('bright', tr("Bright pieces"), tr("Pieces stay fully lit at night and in shade"), settings.brightPieces, (brightPieces) => upd({ brightPieces }))}</div>
           </>
         )}
       </TabPanel>
@@ -358,11 +365,11 @@ export function SettingsModal() {
           onBlur={() => setResetting(false)}
         >
           <LineIcon name="refresh" size={18} />
-          <Morph>{resetting ? 'Reset every setting?' : 'Reset to defaults'}</Morph>
+          <Morph>{resetting ? tr("Reset display, game and control settings?") : tr("Reset to defaults")}</Morph>
         </button>
         <span className="footer-gap" aria-hidden />
         <button type="button" className="btn gold" onClick={closeBack}>
-          Done
+          {tr("Done")}
         </button>
       </div>
     </Modal>

@@ -1,3 +1,4 @@
+import { useT } from '../../i18n';
 // The Profile page's body (the menu's card grows into it, as the others' do): the face you sail
 // under everywhere, alone and online, large at its top, then your name, colour and picture, and,
 // where this build has a harbour server, your online account (keeping your progress, your
@@ -28,6 +29,7 @@ export interface ProfileProps {
 const press = () => (sfx.unlock(), sfx.play('click'));
 
 export default function ProfilePage(p: ProfileProps) {
+  const tr = useT();
   const [config, setConfig] = useState<ServerConfig | null>(null);
   useEffect(() => {
     let live = true;
@@ -45,7 +47,7 @@ export default function ProfilePage(p: ProfileProps) {
           <AvatarFace code={p.avatar} name={shown} color={p.color} />
         </span>
         <span className="profile-who">
-          <small>Sailing as</small>
+          <small>{tr("Sailing as")}</small>
           <b>{shown}</b>
         </span>
       </div>
@@ -53,8 +55,8 @@ export default function ProfilePage(p: ProfileProps) {
         Your name
         <input type="text" value={p.name} maxLength={18} autoComplete="nickname" onChange={(e) => p.onName(e.target.value)} />
       </label>
-      <div className="field" role="group" aria-label="Your picture">
-        <span className="field-label">Your picture</span>
+      <div className="field" role="group" aria-label={tr("Your picture")}>
+        <span className="field-label">{tr("Your picture")}</span>
         <div className="avatar-choices">
           {AVATAR_CHOICES.map((a) => (
             <button key={a} className={`avatar-choice tip ${p.avatar === a ? 'on' : ''}`} data-tip={avatarName(a)} aria-label={avatarName(a)} aria-pressed={p.avatar === a} onClick={() => (press(), p.onAvatar(a))}>
@@ -63,18 +65,18 @@ export default function ProfilePage(p: ProfileProps) {
           ))}
         </div>
       </div>
-      <div className="field" role="group" aria-label="Your colour">
-        <span className="field-label">Your colour</span>
+      <div className="field" role="group" aria-label={tr("Your colour")}>
+        <span className="field-label">{tr("Your colour")}</span>
         <div className="swatches">
           {PRESET_COLORS.map((c) => (
             <button key={c.id} className={`swatch tip ${p.color === c.id ? 'on' : ''}`} data-tip={c.name} style={{ background: PLAYER_PALETTE[c.id].ui }} aria-label={c.name} aria-pressed={p.color === c.id} onClick={() => (press(), p.onColor(c.id))} />
           ))}
-          <label className={`swatch custom tip ${ownColour ? 'on' : ''}`} data-tip="Your own colour" style={ownColour ? { background: ownColour } : undefined}>
-            <input type="color" aria-label="Your own colour" value={ownColour ?? '#3aa36b'} onChange={(e) => p.onColor(e.target.value as PlayerColor)} />
+          <label className={`swatch custom tip ${ownColour ? 'on' : ''}`} data-tip={tr("Your own colour")} style={ownColour ? { background: ownColour } : undefined}>
+            <input type="color" aria-label={tr("Your own colour")} value={ownColour ?? '#3aa36b'} onChange={(e) => p.onColor(e.target.value as PlayerColor)} />
           </label>
         </div>
       </div>
-      <p className="page-note">You sail under this face alone and online.</p>
+      <p className="page-note">{tr("You sail under this face alone and online.")}</p>
       {config && (
         <Suspense fallback={null}>
           <AccountSection config={config} name={p.name} color={p.color} avatar={p.avatar} leaveMenu={p.onLeave} />

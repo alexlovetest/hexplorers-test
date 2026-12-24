@@ -5,9 +5,9 @@
 import { describe, expect, it } from 'vitest';
 import { RESOURCES, emptyCards, type Action, type CardCounts } from '../../src/engine';
 import { viewHash } from '../../src/engine/wire';
-import { AFK_EXPIRIES, AFK_GONE_MS, PAUSE_MAX_MS, SEEN_CAP_MS, TIMERS } from '../../src/net/protocol';
+import { AFK_EXPIRIES, AFK_GONE_MS, SEEN_CAP_MS, TIMERS } from '../../src/net/protocol';
 import { nextClocks, release, nextDue, emptyClocks } from '../../server/room/clock';
-import { play, serverState, serverView, startTable, type Client, type TestTable } from './harness';
+import { play, serverState, serverView, startTable, type Client } from './harness';
 
 describe('timers and being away', () => {
   it('times a quiet person out, hands the seat to a bot, and gives it back', { timeout: 600_000 }, async () => {
@@ -207,7 +207,6 @@ describe('timers and being away', () => {
       });
     }
     expect(cs.clocks[0].left).toBeLessThanOrEqual(full * 2);
-    void PAUSE_MAX_MS;
   });
 });
 

@@ -1,3 +1,4 @@
+import { useT } from '../i18n';
 // The flat 2D map (app/viewMode.ts switches to it): the same island drawn as a board, top-down
 // and north-up, laid over the 3D view at the exact scale and place the overhead camera shows it,
 // so the one can turn into the other. Terrain tiles with our resource icons and number discs, the
@@ -69,6 +70,7 @@ function hexCorners(board: Board, hex: number, P: (x: number, z: number) => Pt, 
 }
 
 export function FlatBoard() {
+  const tr = useT();
   const layout = useUI((s) => s.flatLayout);
   const phase = useUI((s) => s.flatPhase);
   const view = useUI((s) => s.view);
@@ -94,7 +96,7 @@ export function FlatBoard() {
       <div className="flat-svg flat-ground">
         <Ground state={view} board={view.board} layout={layout} robber={pieces.robberHex ?? -1} harbours={harbours} />
       </div>
-      <svg className="flat-svg" width="100%" height="100%" aria-label="The island as a flat map" role="img">
+      <svg className="flat-svg" width="100%" height="100%" aria-label={tr("The island as a flat map")} role="img">
         <Harbours board={view.board} layout={layout} harbours={harbours} held={held} />
         <Fleet state={view} layout={layout} />
         <Pieces state={view} pieces={pieces} layout={layout} joins={joins} />
@@ -907,11 +909,12 @@ function roadJoins(board: Board, pieces: Pick<GameState, 'buildings' | 'routes'>
 
 /** The robber: a pale figure in an ink outline, big enough to find on any tile. */
 function Robber({ hex, layout, x, y, k }: { hex: number; layout: Layout; x: number; y: number; k: number }) {
+  const tr = useT();
   const s = Math.max(11, k * 0.4);
   const glide = useGlide(hex, layout, 700);
   const line = Math.max(1.5, s * 0.1);
   return (
-    <g className="flat-robber" style={{ transform: `translate(${x}px, ${y}px)`, ...(!glide && { transition: 'none' }) }} aria-label="The robber">
+    <g className="flat-robber" style={{ transform: `translate(${x}px, ${y}px)`, ...(!glide && { transition: 'none' }) }} aria-label={tr("The robber")}>
       <ellipse cx={s * 0.12} cy={s * 0.92} rx={s * 0.7} ry={s * 0.22} fill="#000" opacity="0.22" />
       <path d={`M${-s * 0.62} ${s * 0.9} C${-s * 0.6} ${s * 0.1} ${-s * 0.42} ${-s * 0.35} 0 ${-s * 0.42} C${s * 0.42} ${-s * 0.35} ${s * 0.6} ${s * 0.1} ${s * 0.62} ${s * 0.9} Z`} fill="#f6efe0" stroke={INK} strokeWidth={line} strokeLinejoin="round" />
       <circle cx="0" cy={-s * 0.62} r={s * 0.36} fill="#f6efe0" stroke={INK} strokeWidth={line} />

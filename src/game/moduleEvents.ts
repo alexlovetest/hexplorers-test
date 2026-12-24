@@ -25,7 +25,7 @@ export interface Telling {
   /** Log lines, in order (often one; none when a run of events is told at its end). */
   lines: { player: PlayerId | null; text: string }[];
   /** A banner, for a big moment, shown for `ms` (before the reading-time setting). */
-  banner?: Omit<Banner, 'id'> & { ms: number };
+  banner?: Omit<Banner, 'id' | 'title' | 'subtitle'> & { title: string; subtitle?: string; ms: number };
   /**
    * The award the banner announces. An award can go back to the supply on a tie and return to
    * the same holder: the presenter skips a banner that repeats an award's last holder.

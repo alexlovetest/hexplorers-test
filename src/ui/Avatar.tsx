@@ -1,3 +1,4 @@
+import { useT } from '../i18n';
 import { AVATARS, asset } from '../game/names';
 import { PLAYER_PALETTE, isLightHudColor } from '../render/board/pieces';
 import type { PlayerColor } from '../engine';
@@ -50,18 +51,19 @@ export function AvatarFace({ code, name, color }: { code: number; name: string; 
  * a way to the Profile page to change them.
  */
 export function SailingAs({ name, color, avatar, onChange }: { name: string; color: PlayerColor; avatar: number; onChange: () => void }) {
-  const shown = name.trim() || 'You';
+  const tr = useT();
+  const shown = name.trim() || tr('You');
   return (
     <button type="button" className="sailing-as" onClick={() => (sfx.unlock(), sfx.play('click'), onChange())} style={{ ['--pc' as string]: PLAYER_PALETTE[color]?.ui ?? color }}>
       <span className="sailing-as-face">
         <AvatarFace code={avatar} name={shown} color={color} />
       </span>
       <span className="sailing-as-text">
-        <small>Sailing as</small>
+        <small>{tr("Sailing as")}</small>
         <b>{shown}</b>
       </span>
       <span className="sailing-as-go">
-        Change
+        {tr("Change")}
         <LineIcon name="next" size={16} />
       </span>
     </button>

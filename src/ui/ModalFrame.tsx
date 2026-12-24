@@ -1,3 +1,4 @@
+import { useT } from '../i18n';
 // The dialog frame every dialog shares, and the little pieces several of them use. (Settings, the
 // rules and the game's results load on demand: see Modals.tsx.)
 
@@ -177,13 +178,14 @@ export const PlusIcon = () => (
 
 /** Resource cards as small chips: an icon and a count each. `have` highlights kinds the viewer is short on. */
 export function ResChips({ rc, have }: { rc: CardCounts; have?: CardCounts }) {
+  const tr = useT();
   return (
     <span className="res-chips">
       {CARDS.filter((r) => rc[r] > 0).map((r) => {
         const short = !!have && have[r] < rc[r];
         return (
-          <span key={r} className={short ? 'chip missing' : 'chip'} title={short ? `${CARD_NAMES[r]}: have ${have[r]}, need ${rc[r]}` : CARD_NAMES[r]}>
-            <img src={asset(CARD_ICON[r])} alt={CARD_NAMES[r]} /> {rc[r]}
+          <span key={r} className={short ? 'chip missing' : 'chip'} title={short ? tr.format('keyResource', { resource: tr.copy(CARD_NAMES[r]), held: have[r], needed: rc[r] }) : tr.copy(CARD_NAMES[r])}>
+            <img src={asset(CARD_ICON[r])} alt={tr.copy(CARD_NAMES[r])} /> {rc[r]}
           </span>
         );
       })}
@@ -198,6 +200,7 @@ export function ResChips({ rc, have }: { rc: CardCounts; have?: CardCounts }) {
  * same everywhere: cards going out (give) warm, cards coming in (get) green.
  */
 export function ResPicker({ value, onChange, max, label, disabled, limit, tone = 'give', kinds = RESOURCES, have = 'have' }: { value: CardCounts; onChange: (v: CardCounts) => void; max?: CardCounts; label?: string; disabled?: (r: Card) => boolean; limit?: number; tone?: 'give' | 'get'; kinds?: readonly Card[]; have?: string }) {
+  const tr = useT();
   const sum = totalCards(value);
   const full = limit !== undefined && sum >= limit;
   const stepAdd = (r: Card, cap: number, shift: boolean) => {
@@ -233,25 +236,25 @@ export function ResPicker({ value, onChange, max, label, disabled, limit, tone =
               <button
                 type="button"
                 className="res-pick-add"
-                aria-label={`Add ${CARD_NAMES[r]} (${value[r]} chosen)`}
+                aria-label={tr.format('addResource', { resource: tr.copy(CARD_NAMES[r]), count: value[r] })}
                 disabled={dis || full || value[r] >= cap}
                 onClick={(e) => stepAdd(r, cap, e.shiftKey)}
               >
                 <img src={asset(CARD_ICON[r])} alt="" draggable={false} />
               </button>
               <div className="qty">
-                <button type="button" aria-label={`Fewer ${CARD_NAMES[r]}`} disabled={dis || value[r] === 0} onClick={(e) => stepSub(r, e.shiftKey)}>
+                <button type="button" aria-label={tr.format('fewerResource', { resource: tr.copy(CARD_NAMES[r]) })} disabled={dis || value[r] === 0} onClick={(e) => stepSub(r, e.shiftKey)}>
                   <MinusIcon />
                 </button>
                 {/* (Keyed by the count, so each change gives it a little bump.) */}
                 <span key={value[r]} className={value[r] ? 'n bump' : 'n'} aria-hidden>
                   {value[r]}
                 </span>
-                <button type="button" aria-label={`More ${CARD_NAMES[r]}`} disabled={dis || full || value[r] >= cap} onClick={(e) => stepAdd(r, cap, e.shiftKey)}>
+                <button type="button" aria-label={tr.format('moreResource', { resource: tr.copy(CARD_NAMES[r]) })} disabled={dis || full || value[r] >= cap} onClick={(e) => stepAdd(r, cap, e.shiftKey)}>
                   <PlusIcon />
                 </button>
               </div>
-              {max && <div className="have">{have} {max[r]}</div>}
+              {max && <div className="have">{have === 'have' ? tr.format('haveAmount', { count: max[r] }) : tr.copy(have) + ' ' + max[r]}</div>}
             </div>
           );
         })}

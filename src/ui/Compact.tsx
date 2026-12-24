@@ -1,3 +1,4 @@
+import { useT } from '../i18n';
 // The HUD for phones and other small windows (see useCompact): a slim top bar of player chips
 // and two buttons, the board in the middle, and one dock at the bottom with the hand and the
 // turn's actions. What the big HUD shows at all times (the supply, the log, each player's full
@@ -102,6 +103,7 @@ export function PlayerChips() {
 }
 
 function PlayerChip({ state, id, me, open, thinking, onToggle }: { state: GameState; id: PlayerId; me: PlayerId | null; open: boolean; thinking: boolean; onToggle: () => void }) {
+  const tr = useT();
   const p = state.players[id];
   const pal = PLAYER_PALETTE[p.color];
   const held = total(useHand(id));
@@ -118,7 +120,7 @@ function PlayerChip({ state, id, me, open, thinking, onToggle }: { state: GameSt
         className={`pchip${active ? ' active' : ''}${paired ? ' paired' : ''}${open ? ' open' : ''}`}
         data-anchor={`player-${id}`}
         aria-expanded={open}
-        aria-label={`${p.name}${id === me && p.name !== 'You' ? ' (you)' : ''}: ${vp} victory points, ${held} resource card${held === 1 ? '' : 's'}${paired ? (id === me ? ', your paired build' : ', their paired build') : active ? (id === me ? ', your turn' : ', their turn') : ''}${thinking ? ', thinking' : ''}. Show details`}
+        aria-label={tr.format('playerStatus', { player: id === me && p.name === 'You' ? tr('You') : p.name, points: tr.format('victoryPoints', { count: vp }), cards: tr.format('resourceCards', { count: held }) })}
         onClick={onToggle}
       >
         <span className="pchip-face">
@@ -156,11 +158,12 @@ function PlayerChip({ state, id, me, open, thinking, onToggle }: { state: GameSt
 
 /** Table talk and the menu (which holds everything else). */
 export function CompactBar() {
+  const tr = useT();
   const set = useUI((s) => s.set);
   return (
     <div className="cbar" data-hud-obstacle="cbar">
       <ChatButton />
-      <button className="icon-btn" onClick={() => set({ modal: 'menu' })} aria-label="Menu: rules, settings, supply and log">
+      <button className="icon-btn" onClick={() => set({ modal: 'menu' })} aria-label={tr("Menu: rules, settings, supply and log")}>
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
           <line x1="4" y1="7" x2="20" y2="7" />
           <line x1="4" y1="12" x2="20" y2="12" />
@@ -222,7 +225,7 @@ function LogTicker() {
             exit={{ opacity: 0, transition: { duration: 0.2 } }}
             transition={{ type: 'spring', duration: 0.35, bounce: 0 }}
           >
-            <LogText text={l.text.replace(/^— | —$/g, '')} />
+            <LogText text={l.message ?? l.text} compact />
           </motion.li>
         ))}
       </AnimatePresence>
@@ -234,6 +237,7 @@ function LogTicker() {
 
 /** Your resources as chips (icon and count), and your development cards behind one chip. */
 export function HandChips() {
+  const tr = useT();
   const view = useUI((s) => s.view);
   const me = useUI((s) => s.me);
   const busy = useUI((s) => s.busy);
@@ -261,11 +265,11 @@ export function HandChips() {
         );
         // (On your turn, a tap opens a trade with one of these put up; oil can't be traded.)
         return trading && r !== 'oil' && hand[r] > 0 ? (
-          <button key={r} type="button" className="hchip tradeable" data-anchor={`hand-${r}`} aria-label={`${CARD_NAMES[r]}: ${hand[r]}. Trade it`} style={{ ['--tint' as string]: CARD_TINT[r] }} onClick={() => tradeFromHand(r)}>
+          <button key={r} type="button" className="hchip tradeable" data-anchor={`hand-${r}`} aria-label={tr.format('tradeResource', { resource: tr.copy(CARD_NAMES[r]), count: hand[r] })} style={{ ['--tint' as string]: CARD_TINT[r] }} onClick={() => tradeFromHand(r)}>
             {inner}
           </button>
         ) : (
-          <div key={r} className={`hchip${hand[r] === 0 ? ' empty' : ''}`} data-anchor={`hand-${r}`} role="img" aria-label={`${CARD_NAMES[r]}: ${hand[r]}`} style={{ ['--tint' as string]: CARD_TINT[r] }}>
+          <div key={r} className={`hchip${hand[r] === 0 ? ' empty' : ''}`} data-anchor={`hand-${r}`} role="img" aria-label={`${tr.copy(CARD_NAMES[r])}: ${hand[r]}`} style={{ ['--tint' as string]: CARD_TINT[r] }}>
             {inner}
           </div>
         );
@@ -298,6 +302,7 @@ export function HandChips() {
 
 /** Build, Trade and the turn's main button (Roll, then End turn); Undo while it applies. */
 export function CompactActions() {
+  const tr = useT();
   const view = useUI((s) => s.view);
   const me = useUI((s) => s.me);
   const busy = useUI((s) => s.busy);
@@ -347,7 +352,7 @@ export function CompactActions() {
             key={sheet}
             className="dock-pop parchment"
             role="group"
-            aria-label="Build"
+            aria-label={tr("Build")}
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 6, transition: { duration: 0.15 } }}
@@ -355,10 +360,10 @@ export function CompactActions() {
           >
             {/* (Each greyed tile says under it what it lacks, there where the finger is.) */}
             <div {...buildsRow(3 + (cardForSale(view) ? 1 : 0) + extras.length)}>
-              <BuildButton label="Road" hotkey={bindHint('road', binds)} cost={COSTS.road} reason={why.road} note={buildNote('road')} on={false} onClick={pick(() => toggleBuild('road'))} icon={<Icon name="road" size={34} />} />
-              <BuildButton label="House" hotkey={bindHint('house', binds)} cost={COSTS.settlement} reason={why.settlement} note={buildNote('settlement')} on={false} onClick={pick(() => toggleBuild('settlement'))} icon={<Icon name="settlement" size={34} />} />
-              <BuildButton label="Town" hotkey={bindHint('town', binds)} cost={COSTS.city} reason={why.city} note={buildNote('city')} on={false} onClick={pick(() => toggleBuild('city'))} icon={<Icon name="city" size={34} />} />
-              {cardForSale(view) && <BuildButton label={cardForSale(view) === 'muster' ? 'Muster card' : 'Dev card'} hotkey={bindHint('card', binds)} cost={COSTS.devCard} reason={why.dev} note={buildNote('dev')} on={false} onClick={pick(buyDevCard)} icon={<Icon name="devcard" size={34} />} />}
+              <BuildButton label={tr("Road")} hotkey={bindHint('road', binds)} cost={COSTS.road} reason={why.road} note={buildNote('road')} on={false} onClick={pick(() => toggleBuild('road'))} icon={<Icon name="road" size={34} />} />
+              <BuildButton label={tr("House")} hotkey={bindHint('house', binds)} cost={COSTS.settlement} reason={why.settlement} note={buildNote('settlement')} on={false} onClick={pick(() => toggleBuild('settlement'))} icon={<Icon name="settlement" size={34} />} />
+              <BuildButton label={tr("Town")} hotkey={bindHint('town', binds)} cost={COSTS.city} reason={why.city} note={buildNote('city')} on={false} onClick={pick(() => toggleBuild('city'))} icon={<Icon name="city" size={34} />} />
+              {cardForSale(view) && <BuildButton label={cardForSale(view) === 'muster' ? 'Muster card' : tr("Dev card")} hotkey={bindHint('card', binds)} cost={COSTS.devCard} reason={why.dev} note={buildNote('dev')} on={false} onClick={pick(buyDevCard)} icon={<Icon name="devcard" size={34} />} />}
               {extras.map((b) => (
                 <ExtraBuildButton key={b.key} b={b} on={false} note onClick={pick(() => toggleExtraBuild(b.key))} />
               ))}
@@ -369,11 +374,11 @@ export function CompactActions() {
       {placing ? (
         // (Read out from Live.tsx, whose region stays mounted; this one comes and goes.)
         <div className="cplacing">
-          <span className="cplacing-text">{placingText(placing, locked)}</span>
+          <span className="cplacing-text">{placingText(placing, locked, tr.language)}</span>
           {!locked && (
             <button className="btn ghost" onClick={() => cancelPlacement()}>
               <CloseIcon size={16} />
-              Cancel
+              {tr("Cancel")}
             </button>
           )}
         </div>
@@ -383,17 +388,17 @@ export function CompactActions() {
             className={`btn ghost cbtn${sheet === 'build' ? ' on' : ''}${none ? ' quiet' : ''}`}
             reason={why.build}
             aria-expanded={sheet === 'build'}
-            aria-label={none ? 'Build: nothing you can afford yet' : undefined}
+            aria-label={none ? tr("Build: nothing you can afford yet") : undefined}
             onClick={() => setSheet(sheet === 'build' ? null : 'build')}
           >
-            <Icon name="settlement" size={22} /> Build
+            <Icon name="settlement" size={22} /> {tr("Build")}
           </ReasonButton>
           {/* (Straight to the trade dialog: its tabs are the players and the supply.) */}
           <ReasonButton className="btn ghost cbtn" reason={why.trade && why.bank} onClick={() => (setSheet(null), openModal(why.trade ? 'bank' : 'trade'))}>
-            <Icon name="trade" size={22} /> {pairedMine ? 'Supply' : 'Trade'}
+            <Icon name="trade" size={22} /> {pairedMine ? tr("Supply") : tr("Trade")}
           </ReasonButton>
           {info.undo && (
-            <button className="btn ghost cbtn undo" onClick={undoLast} aria-label="Take back your last move">
+            <button className="btn ghost cbtn undo" onClick={undoLast} aria-label={tr("Take back your last move")}>
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
                 <path d="M9 14 4 9l5-5" />
                 <path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11" />
@@ -404,7 +409,7 @@ export function CompactActions() {
               one to the other where it stands. */}
           <ReasonButton className={`btn cmain${myRoll ? ' gold' : ''}`} reason={myRoll ? why.roll : why.end} onClick={myRoll ? rollDice : () => endTurn()}>
             {myRoll && <Icon name="dice" size={22} />}
-            <Morph>{myRoll ? 'Roll' : armed ? 'Tap again' : pairedMine ? 'Done' : 'End turn'}</Morph>
+            <Morph>{myRoll ? tr("Roll") : armed ? tr("Tap again") : pairedMine ? tr("Done") : tr("End turn")}</Morph>
             {!myRoll && <LineIcon name="arrowRight" size={18} />}
           </ReasonButton>
         </div>
@@ -420,6 +425,7 @@ export function CompactActions() {
  * or a second press on the same spot, places it. It follows the spot as the camera moves.
  */
 export function PlaceConfirm() {
+  const tr = useT();
   const confirm = useUI((s) => s.placeConfirm);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -473,7 +479,7 @@ export function PlaceConfirm() {
               </svg>
               {confirm.label}
             </button>
-            <button className="icon-btn" onClick={() => session.input?.dismissPending()} aria-label="Choose another spot">
+            <button className="icon-btn" onClick={() => session.input?.dismissPending()} aria-label={tr("Choose another spot")}>
               <CloseIcon size={18} />
             </button>
           </motion.div>

@@ -4,6 +4,7 @@
 
 import { DEFAULT_MOUSE, sanitizeKeys, sanitizeMouse, type KeyBinds, type MouseBinds } from './bindings';
 import { create } from 'zustand';
+import type { DisplayText, Message } from '../i18n';
 import type { Action, Card, DevCardType, GameState, PlayerId, CardCounts, Resource } from '../engine';
 import { emptyCards } from '../engine/constants';
 import { RESOURCES } from '../engine/types';
@@ -61,6 +62,7 @@ interface LogLine {
   id: number;
   player: PlayerId | null;
   text: string;
+  message?: Message;
 }
 
 export interface ChatLine {
@@ -76,8 +78,8 @@ export interface ChatLine {
 
 export interface Banner {
   id: number;
-  title: string;
-  subtitle?: string;
+  title: DisplayText;
+  subtitle?: DisplayText;
   tone?: 'info' | 'warn' | 'player';
   player?: PlayerId;
   /** A painting shown under the ribbon (an expansion award's card, the Almanac's happening). */
@@ -193,7 +195,7 @@ export interface UIStore {
   replay: { paused: boolean; speed: number; index: number; total: number; ff: boolean; until: number; fair?: boolean } | null;
   /** `cards`: cards an expansion asks for from a hand, chosen together (see game/handPicks.ts). */
   modal: null | 'trade' | 'counter' | 'bank' | 'discard' | 'steal' | 'invention' | 'monopoly' | 'cards' | 'settings' | 'rules' | 'devcards' | 'gameover' | 'menu' | 'leave';
-  hint: string;
+  hint: DisplayText;
   /** Screen-reader announcement (e.g. the spot chosen with the arrow keys). */
   announce: string;
   error: string | null;

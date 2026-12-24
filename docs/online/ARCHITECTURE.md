@@ -14,11 +14,11 @@ What a game costs to run, and what a crash can lose, are in [COSTS.md](COSTS.md)
   `src/engine`, `src/net` and `server/core/ports.ts`: no `node:*` and no Cloudflare types. Two
   thin runtimes host it:
   - `server/node/` runs locally, using `node:sqlite` and `ws`. It's mounted into the
-    Vite dev server, so `npm run dev` plays online end to end. `npm run server` runs it
+    Vite dev server with `HEXP_DEV_ONLINE=1 npm run dev`. `npm run server` runs it
     standalone.
   - `server/cloudflare/` is a Durable Object plus Worker adapter, deployed on the live site:
-    `wrangler.toml` runs it as the site's Worker, with the rooms as a SQLite Durable Object and
-    the services in D1 (`server/cloudflare/README.md`).
+    the deployment uses one SQLite Durable Object per room and D1 for services. `wrangler.toml`
+    provides a template (`server/cloudflare/README.md`).
 - **Off until keyed.** Every outside service reads its key from the environment. With no key,
   the feature reports itself as off in `GET /api/config`, and the UI hides it or explains it.
   - Services that need no outside account work locally right away: guests, passkeys (WebAuthn,

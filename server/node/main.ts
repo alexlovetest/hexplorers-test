@@ -6,6 +6,7 @@ import { createReadStream, existsSync, statSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { extname, join, resolve, sep } from 'node:path';
 import { createOnline } from './app';
+import { nodeListener } from './listener';
 
 const TYPES: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
@@ -32,11 +33,13 @@ const TYPES: Record<string, string> = {
 };
 
 const port = Number(process.env.PORT ?? 8787);
+const listener = nodeListener(port, process.env.PUBLIC_URL, process.env.ALLOWED_ORIGINS);
 const root = process.cwd();
 const dist = resolve(root, 'dist');
-const app = await createOnline({ root, publicUrl: process.env.PUBLIC_URL ?? `http://localhost:${port}` });
+const app = await createOnline({ root, publicUrl: listener.publicUrl });
 
 const server = createServer((req, res) => {
+  if (!listener.accepts(req.headers)) return void res.writeHead(403).end();
   void app.handle(req, res).then((handled) => {
     if (handled) return;
     if (!existsSync(dist)) {
@@ -76,9 +79,13 @@ const server = createServer((req, res) => {
   });
 });
 server.on('upgrade', (req, socket, head) => {
+  if (!listener.accepts(req.headers)) {
+    socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\nContent-Length: 0\r\n\r\n');
+    return;
+  }
   if (!app.upgrade(req, socket, head)) socket.destroy();
 });
-server.listen(port, () => console.log(`Hexplorers with online play on http://localhost:${port}`));
+server.listen(port, listener.host, () => console.log(`Hexplorers with online play listening on http://${listener.host}:${port}`));
 for (const sig of ['SIGINT', 'SIGTERM'] as const) {
   process.on(sig, () => {
     app.close();

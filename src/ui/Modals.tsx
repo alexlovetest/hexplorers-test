@@ -1,3 +1,4 @@
+import { useT } from '../i18n';
 import { Suspense, lazy, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AnimatePresence, motion, useIsPresent, useReducedMotionConfig } from 'motion/react';
 import { EXIT, EXIT_PANEL, FADE, SPRING_UI } from './motion';
@@ -122,6 +123,7 @@ export function Modals() {
 // -------------------------------------------------------------------- discard
 
 function DiscardModal() {
+  const tr = useT();
   const view = useDialogView();
   const me = useUI((s) => s.me);
   const hand = useHand(me);
@@ -142,23 +144,23 @@ function DiscardModal() {
   return (
     <Modal>
       {/* (Not "the robber": Invasion has none, and he may not be out yet.) */}
-      <h3>Discard half your hand</h3>
+      <h3>{tr("Discard half your hand")}</h3>
       <p className="sub">
-        You hold {totalCards(hand)} cards. Choose <b>{need}</b> to return to the supply.
+        {tr.format('discardInstructions', { hand: tr.format('cards', { count: totalCards(hand) }), discard: tr.format('cards', { count: need }) })}
       </p>
-      <ResPicker value={sel} onChange={choose} max={hand} limit={need} label={`${n} / ${need}`} kinds={cardKinds(view)} />
+      <ResPicker value={sel} onChange={choose} max={hand} limit={need} label={tr.format('selectedCards', { selected: n, total: need })} kinds={cardKinds(view)} />
       <p className="discard-note" aria-live="polite">
-        {kept ? (kept.length ? `This keeps enough for ${kept.slice(0, 2).join(' and ')}.` : 'Nothing can be kept whole, so this gives up what you hold most of.') : ''}
+        {kept ? (kept.length ? `This keeps enough for ${kept.slice(0, 2).join(' and ')}.` : tr("Nothing can be kept whole, so this gives up what you hold most of.")) : ''}
       </p>
       <div className="footer">
         {/* (A helper, not a choice the dialog asks for: quieter than the one that settles it.) */}
         <button className="btn ghost bare" onClick={suggest}>
           <LineIcon name="sparkle" size={18} />
-          Suggest
+          {tr("Suggest")}
         </button>
         <span className="footer-gap" aria-hidden />
         <button className="btn gold" disabled={n !== need} onClick={() => !session.act({ type: 'discard', resources: sel }) && close()}>
-          Discard {need}
+          {tr.format('discard', { count: need })}
         </button>
       </div>
     </Modal>
@@ -168,13 +170,14 @@ function DiscardModal() {
 // ---------------------------------------------------------------------- steal
 
 function StealModal() {
+  const tr = useT();
   const view = useDialogView();
   const me = useUI((s) => s.me);
   const victims = view.stealCandidates.length || view.robberHex === null ? view.stealCandidates : stealCandidates(view, view.robberHex, me);
   return (
     <Modal>
-      <h3>Choose a player to rob</h3>
-      <p className="sub">You take a card from them at random.</p>
+      <h3>{tr("Choose a player to rob")}</h3>
+      <p className="sub">{tr("You take a card from them at random.")}</p>
       <div className="response-list">
         {victims.map((v) => (
           <VictimRow key={v} id={v} />
@@ -185,6 +188,7 @@ function StealModal() {
 }
 
 function VictimRow({ id }: { id: PlayerId }) {
+  const tr = useT();
   const view = useDialogView();
   const me = useUI((s) => s.me);
   const p = view.players[id];
@@ -202,14 +206,14 @@ function VictimRow({ id }: { id: PlayerId }) {
       <div>
         <b>{p.name}</b>
         <div className="response-status">
-          Holds {held} card{held === 1 ? '' : 's'}
+          {tr('Holds')} {tr.format('cards', { count: held })}
         </div>
       </div>
       {(random || oil) && (
         <div className="response-actions">
           {random && (
             <button className="btn gold small" onClick={() => !session.act({ type: 'steal', victim: id }) && close()}>
-              Rob
+              {tr("Rob")}
             </button>
           )}
           {oil && (
@@ -245,6 +249,7 @@ function useOilPlays() {
 const SIX_CARDS = 660;
 
 function InventionModal() {
+  const tr = useT();
   const bank = useBank();
   const oil = useOilPlays().invention;
   const [picks, setPicks] = useState<Card[]>([]);
@@ -275,9 +280,9 @@ function InventionModal() {
   const take = () => move && !session.act(move) && close();
   return (
     <Modal onClose={close} width={kinds.length > 5 ? SIX_CARDS : undefined}>
-      <h3>Invention</h3>
+      <h3>{tr("Invention")}</h3>
       <p className="sub">
-        Take any {want} cards from the supply (doubles allowed){oil.length ? `, oil among them while you have room for it (${OIL_LIMIT} at most)` : ''}.
+        {oil.length ? `Take any ${want} cards from the supply (doubles allowed), oil among them while you have room for it (${OIL_LIMIT} at most).` : tr.format('takeSupplyCards', { cards: tr.format('cards', { count: want }) })}
       </p>
       <div className="picker">
         {kinds.map((r) => (
@@ -289,7 +294,7 @@ function InventionModal() {
               remove(r);
             }}
           >
-            <button type="button" className={`pick-card ${count(r) ? 'selected' : ''}`} aria-label={`Take ${CARD_NAMES[r]}${count(r) ? ` (${count(r)} chosen)` : ''}`} disabled={!fits(r)} onClick={() => add(r)}>
+            <button type="button" className={`pick-card ${count(r) ? 'selected' : ''}`} aria-label={count(r) ? tr.format('takeResourceSelected', { resource: tr.copy(CARD_NAMES[r]), count: count(r) }) : tr.format('takeResource', { resource: tr.copy(CARD_NAMES[r]) })} disabled={!fits(r)} onClick={() => add(r)}>
               <ResourceCard resource={r} />
             </button>
             {/* Each card picked can be put back on its own. */}
@@ -297,7 +302,7 @@ function InventionModal() {
               {count(r) > 0 && (
                 <>
                   <span aria-hidden>×{count(r)}</span>
-                  <button type="button" className="pick-less" aria-label={`One ${CARD_NAMES[r]} fewer`} onClick={() => remove(r)}>
+                  <button type="button" className="pick-less" aria-label={tr.format('removeResource', { resource: tr.copy(CARD_NAMES[r]) })} onClick={() => remove(r)}>
                     <MinusIcon />
                   </button>
                 </>
@@ -309,14 +314,14 @@ function InventionModal() {
       <div className="footer">
         <button className="btn ghost bare" disabled={picks.length === 0} onClick={() => setPicks([])}>
           <LineIcon name="undo" size={18} />
-          Clear
+          {tr('Clear selection')}
         </button>
         <span className="footer-gap" aria-hidden />
         <button className="btn ghost" onClick={close}>
-          Cancel
+          {tr("Cancel")}
         </button>
         <button className="btn gold" disabled={picks.length !== want || !move} onClick={take}>
-          Take cards
+          {tr("Take cards")}
         </button>
       </div>
     </Modal>
@@ -324,30 +329,31 @@ function InventionModal() {
 }
 
 function MonopolyModal() {
+  const tr = useT();
   const [pick, setPick] = useState<Card | null>(null);
   const oil = useOilPlays().monopoly;
   const kinds: Card[] = oil ? [...RESOURCES, 'oil'] : [...RESOURCES];
   const claim = () => pick && !session.act(monopolyMove(pick)) && close();
   return (
     <Modal onClose={close} width={kinds.length > 5 ? SIX_CARDS : undefined}>
-      <h3>Hoarder</h3>
+      <h3>{tr("Hoarder")}</h3>
       <p className="sub">
-        Name a resource{oil ? ' or oil' : ''}: the others hand over all they hold of it{oil ? ` (oil as far as you have room for it, ${OIL_LIMIT} at most, one from each in turn)` : ''}.
+        {tr("Name a resource")}{oil ? ' or oil' : ''}: the others hand over all they hold of it{oil ? ` (oil as far as you have room for it, ${OIL_LIMIT} at most, one from each in turn)` : ''}.
       </p>
       <div className="picker">
         {kinds.map((r) => (
-          <button type="button" key={r} className={`pick-card ${pick === r ? 'selected' : ''}`} aria-pressed={pick === r} aria-label={CARD_NAMES[r]} onClick={() => setPick(r)}>
+          <button type="button" key={r} className={`pick-card ${pick === r ? 'selected' : ''}`} aria-pressed={pick === r} aria-label={tr.copy(CARD_NAMES[r])} onClick={() => setPick(r)}>
             <ResourceCard resource={r} />
           </button>
         ))}
       </div>
       <div className="footer">
         <button className="btn ghost" onClick={close}>
-          Cancel
+          {tr("Cancel")}
         </button>
         <button className="btn gold" disabled={!pick} onClick={claim}>
           {/* (The name morphs from one kind to the next as they're tried.) */}
-          <Morph>{pick ? `Claim all ${CARD_NAMES[pick]}` : 'Claim all'}</Morph>
+          <Morph>{pick ? tr.format('claimResource', { resource: tr.copy(CARD_NAMES[pick]).toLowerCase() }) : tr('Claim all')}</Morph>
         </button>
       </div>
     </Modal>
@@ -376,12 +382,13 @@ export function keptOffer(): { give: CardCounts; get: CardCounts; to: PlayerId[]
  * switches without the dialog closing.
  */
 function TradeDialog() {
+  const tr = useT();
   const paired = useUI((s) => !!s.view && isPairedTurn(s.view) && s.view.currentPlayer === s.me);
   const tab = useUI((s) => (s.modal === 'bank' ? 'supply' : 'players'));
   if (paired) {
     return (
       <Modal onClose={close} width={680}>
-        <h3>Supply trade</h3>
+        <h3>{tr("Supply trade")}</h3>
         <p className="sub">Paired build turn — trade with the supply and your harbours (player trades wait for your full turn).</p>
         <div className="trade-panel">
           <SupplyTrade />
@@ -391,15 +398,15 @@ function TradeDialog() {
   }
   return (
     <Modal onClose={close} width={680}>
-      <h3>Trade</h3>
+      <h3>{tr("Trade")}</h3>
       <Tabs
         idBase="trade"
-        label="Trade with"
+        label={tr("Trade with")}
         value={tab}
         onChange={(t) => useUI.getState().set({ modal: t === 'supply' ? 'bank' : 'trade' })}
         items={[
-          { id: 'players', label: 'Players', icon: 'crew' },
-          { id: 'supply', label: 'Supply', icon: 'anchor' },
+          { id: 'players', label: tr("Players"), icon: 'crew' },
+          { id: 'supply', label: tr("Supply"), icon: 'anchor' },
         ]}
       />
       <TabPanel page={tab} idBase="trade" tab={tab} className="trade-panel">
@@ -410,6 +417,7 @@ function TradeDialog() {
 }
 
 function PlayersTrade() {
+  const tr = useT();
   const view = useDialogView();
   const me = useUI((s) => s.me);
   const hand = useHand(me);
@@ -451,8 +459,8 @@ function PlayersTrade() {
       {(offer || !glass) && <p className="sub">
         {offer
           ? open
-            ? 'Your cards are up: take the bid you like best.'
-            : 'Your offer is out: trade with whoever accepts, or take a counter-offer.'
+            ? tr("Your cards are up: take the bid you like best.")
+            : tr("Your offer is out: trade with whoever accepts, or take a counter-offer.")
           : `Tap your cards to put them up, then what you want for them${online ? ', and who it goes to' : ''}. Ask for nothing, and the others bid.`}
       </p>}
       {!offer && online && <OfferTo me={me} to={to} onTo={setTo} />}
@@ -474,7 +482,7 @@ function PlayersTrade() {
           {price.affordable && (
             <button type="button" className="btn gold small" onClick={toSupply}>
               <LineIcon name="swap" size={16} />
-              Trade with the supply
+              {tr("Trade with the supply")}
             </button>
           )}
         </div>
@@ -508,14 +516,14 @@ function PlayersTrade() {
                       {counter ? (
                         <>
                           {/* Who gives what, in so many words: their cards, for yours. */}
-                          {open ? 'Bids' : 'Offers'} <ResChips rc={counter.give} /> for your <ResChips rc={counter.get} />
+                          {open ? tr("Bids") : tr("Offers")} <ResChips rc={counter.give} /> for your <ResChips rc={counter.get} />
                         </>
                       ) : state === 'accepted' ? (
-                        'Accepts your offer'
+                        tr("Accepts your offer")
                       ) : state === 'declined' ? (
-                        'Declines'
+                        tr("Declines")
                       ) : (
-                        'Considering'
+                        tr("Considering")
                       )}
                     </motion.div>
                   </AnimatePresence>
@@ -533,11 +541,11 @@ function PlayersTrade() {
                       title={CARDS.every((r) => hand[r] >= counter.get[r]) ? undefined : `You need ${shortfall(hand, counter.get)} more to accept this`}
                       onClick={() => (CARDS.every((r) => hand[r] >= counter.get[r]) ? (sfx.play('click'), !session.act({ type: 'acceptTrade', partner: p.id, counter: true }) && close()) : explain(`You need ${shortfall(hand, counter.get)} more to accept this`))}
                     >
-                      {open ? 'Take bid' : 'Accept counter'}
+                      {open ? tr("Take bid") : tr("Accept counter")}
                     </motion.button>
                   ) : resp === 'accepted' ? (
                     <motion.button key="trade" className="btn gold small" initial={{ opacity: 0, scale: 0.85 }} animate={{ opacity: 1, scale: 1, transition: SPRING_UI }} exit={{ opacity: 0, scale: 0.85, transition: EXIT }} disabled={!CARDS.every((r) => hand[r] >= offer.give[r])} onClick={() => (sfx.play('click'), !session.act({ type: 'acceptTrade', partner: p.id }) && close())}>
-                      Trade
+                      {tr("Trade")}
                     </motion.button>
                   ) : (
                     <span key="none" />
@@ -548,33 +556,33 @@ function PlayersTrade() {
           })}
         </div>
       )}
-      {offer && <p className="setting-note trade-keep">Closing keeps your offer open: Trade brings the answers back.</p>}
+      {offer && <p className="setting-note trade-keep">{tr("Closing keeps your offer open: Trade brings the answers back.")}</p>}
       <div className="footer">
         {offer ? (
           <>
             {/* (Taking it back is the rarer move: quieter, and on its own at the start.) */}
             <button className="btn ghost bare" onClick={() => (sfx.play('click', { volume: 0.65 }), session.act({ type: 'cancelTrade' }))}>
               <LineIcon name="undo" size={18} />
-              Withdraw offer
+              {tr("Withdraw offer")}
             </button>
             <span className="footer-gap" aria-hidden />
             <button className="btn ghost" onClick={() => (sfx.play('click', { volume: 0.62 }), close())}>
-              Close, keep it open
+              {tr("Close, keep it open")}
             </button>
           </>
         ) : (
           <>
             <button className="btn ghost bare" disabled={empty} onClick={() => (sfx.play('click', { volume: 0.62 }), setGive(emptyCounts()), setGet(emptyCounts()))}>
-              Clear
+              {tr('Clear selection')}
             </button>
             <span className="footer-gap" aria-hidden />
             {/* (Cancel, as Invention and Hoarder say: the draft goes with the dialog.) */}
             <button className="btn ghost" onClick={close}>
-              Cancel
+              {tr("Cancel")}
             </button>
-            <button className="btn gold" disabled={!valid} title={valid ? undefined : 'Put up at least one card'} onClick={propose}>
+            <button className="btn gold" disabled={!valid} title={valid ? undefined : tr("Put up at least one card")} onClick={propose}>
               <LineIcon name="send" size={18} />
-              <Morph>{valid && asking ? 'Ask for bids' : 'Offer trade'}</Morph>
+              <Morph>{valid && asking ? tr("Ask for bids") : tr("Offer trade")}</Morph>
             </button>
           </>
         )}
@@ -588,6 +596,7 @@ function PlayersTrade() {
  * players picked. A face each, pressed when picked; everyone again with one tap.
  */
 function OfferTo({ me, to, onTo }: { me: PlayerId; to: PlayerId[]; onTo: (to: PlayerId[]) => void }) {
+  const tr = useT();
   const players = useUI((s) => s.view?.players) ?? [];
   const others = players.filter((p) => p.id !== me);
   const all = to.length === 0 || to.length === others.length;
@@ -598,12 +607,12 @@ function OfferTo({ me, to, onTo }: { me: PlayerId; to: PlayerId[]; onTo: (to: Pl
     onTo(next.length === others.length ? [] : next.sort());
   };
   return (
-    <div className="offer-to" role="group" aria-label="Offer to">
+    <div className="offer-to" role="group" aria-label={tr("Offer to")}>
       <span className="offer-to-label" aria-hidden>
-        Offer to
+        {tr("Offer to")}
       </span>
       <button type="button" className={`chip-btn offer-to-all${all ? ' on' : ''}`} aria-pressed={all} onClick={() => (sfx.play('click'), onTo([]))}>
-        Everyone
+        {tr("Everyone")}
       </button>
       {others.map((p) => {
         const on = !all && to.includes(p.id);
@@ -626,6 +635,7 @@ function OfferTo({ me, to, onTo }: { me: PlayerId; to: PlayerId[]; onTo: (to: Pl
  * counter), and the way back to the dialog to choose whom to trade with.
  */
 export function OutgoingOffer() {
+  const tr = useT();
   const online = useUI((s) => s.online !== null);
   const view = useUI((s) => s.view);
   const me = useUI((s) => s.me);
@@ -651,7 +661,7 @@ export function OutgoingOffer() {
           onClick={() => (sfx.play('click'), useUI.getState().set({ modal: 'trade' }))}
         >
           <span className="oo-label" aria-hidden>
-            Your offer
+            {tr("Your offer")}
           </span>
           <span className="oo-cards" aria-hidden>
             <ResChips rc={offer.give} />
@@ -670,7 +680,7 @@ export function OutgoingOffer() {
           </span>
           {ready > 0 && (
             <span className="oo-go" aria-hidden>
-              Choose
+              {tr("Choose")}
             </span>
           )}
         </button>
@@ -682,6 +692,7 @@ export function OutgoingOffer() {
 
 /** The human's answer to a bot's offer with different terms, which the bot then takes or leaves. */
 function CounterModal() {
+  const tr = useT();
   const view = useUI((s) => s.view);
   const me = useUI((s) => s.me);
   const busy = useUI((s) => s.busy);
@@ -728,7 +739,7 @@ function CounterModal() {
       <CardDeal give={give} get={get} onGive={setGive} onGet={setGet} kinds={cardKinds(view)} mine={hand} getLabel="You get" pick={glass} />
       <div className="footer">
         <button className="btn ghost" onClick={close}>
-          Back
+          {tr("Back")}
         </button>
         <button
           className="btn gold"
@@ -739,7 +750,7 @@ function CounterModal() {
           }}
         >
           {/* (It says what's missing until the terms differ, then what pressing does: one morphs into the other.) */}
-          <Morph>{bid ? 'Send bid' : same ? 'Change the terms to counter' : 'Send counter'}</Morph>
+          <Morph>{bid ? tr("Send bid") : same ? tr("Change the terms to counter") : tr("Send counter")}</Morph>
         </button>
       </div>
     </Modal>
@@ -751,19 +762,20 @@ function CounterModal() {
  * what you give warm, what you get green. `mine`: your own offer (else another player's to you).
  */
 function OfferSummary({ give, get, mine = false, have }: { give: CardCounts; get: CardCounts; mine?: boolean; have?: CardCounts }) {
+  const tr = useT();
   const yours = mine ? give : get, theirs = mine ? get : give;
   return (
     <div className="offer-summary">
       <div className="os-side give">
-        <span className="os-lbl">You give</span>
+        <span className="os-lbl">{tr("You give")}</span>
         <ResChips rc={yours} have={have} />
       </div>
       <span className="os-swap" aria-hidden>
         <LineIcon name="swap" size={22} />
       </span>
       <div className="os-side get">
-        <span className="os-lbl">You get</span>
-        {totalCards(theirs) > 0 ? <ResChips rc={theirs} /> : <span className="os-open">{mine ? 'The best bid' : 'Your bid'}</span>}
+        <span className="os-lbl">{tr("You get")}</span>
+        {totalCards(theirs) > 0 ? <ResChips rc={theirs} /> : <span className="os-open">{mine ? tr("The best bid") : tr("Your bid")}</span>}
       </div>
     </div>
   );
@@ -794,6 +806,7 @@ function StatusIcon({ state }: { state: 'waiting' | 'accepted' | 'declined' | 'c
  * go, a screen reader is told.
  */
 export function IncomingOffer() {
+  const tr = useT();
   const view = useUI((s) => s.view);
   const me = useUI((s) => s.me);
   const busy = useUI((s) => s.busy);
@@ -866,26 +879,26 @@ export function IncomingOffer() {
           <div className="offer-title">{isOpenOffer(offer) ? `${p.name} asks for bids` : `${p.name} offers a trade`}</div>
           <OfferSummary give={offer.give} get={offer.get} have={hand} />
           {responded ? (
-            <div className="offer-answered">{offer.counters[me] ? (isOpenOffer(offer) ? 'You bid — waiting for them…' : 'You countered — waiting for them…') : offer.responses[me] === 'accepted' ? 'You accepted — waiting for them…' : 'You declined.'}</div>
+            <div className="offer-answered">{offer.counters[me] ? (isOpenOffer(offer) ? tr("You bid — waiting for them…") : tr("You countered — waiting for them…")) : offer.responses[me] === 'accepted' ? tr("You accepted — waiting for them…") : tr("You declined.")}</div>
           ) : (
             <div className="footer">
-              <button className="btn ghost small" disabled={busy} onClick={() => (sfx.play('click', { volume: 0.65 }), session.act({ type: 'respondTrade', accept: false }))} aria-label={timed ? `Decline (declined for you in ${left} seconds)` : 'Decline'}>
+              <button className="btn ghost small" disabled={busy} onClick={() => (sfx.play('click', { volume: 0.65 }), session.act({ type: 'respondTrade', accept: false }))} aria-label={timed ? `Decline (declined for you in ${left} seconds)` : tr("Decline")}>
                 {timed ? (
                   <>
-                    Decline · <Morph>{left}</Morph>s
+                    {tr("Decline ·")} <Morph>{left}</Morph>s
                   </>
                 ) : (
-                  'Decline'
+                  tr("Decline")
                 )}
               </button>
               {isOpenOffer(offer) ? (
                 <button className="btn gold small" disabled={busy} onClick={() => (sfx.play('click'), useUI.getState().set({ modal: 'counter' }))}>
-                  Make a bid
+                  {tr("Make a bid")}
                 </button>
               ) : (
                 <>
                   <button className="btn ghost small" disabled={busy} onClick={() => (sfx.play('click'), useUI.getState().set({ modal: 'counter' }))}>
-                    Counter
+                    {tr("Counter")}
                   </button>
                   <button
                     className={`btn gold small${!canAccept ? ' tip' : ''}`}
@@ -895,7 +908,7 @@ export function IncomingOffer() {
                     onClick={() => (canAccept ? (sfx.play('click'), session.act({ type: 'respondTrade', accept: true })) : explain(`You need ${shortfall(hand, offer.get)} more to accept this`))}
                   >
                     <LineIcon name="check" size={16} />
-                    Accept
+                    {tr("Accept")}
                   </button>
                 </>
               )}
@@ -910,6 +923,7 @@ export function IncomingOffer() {
 // ------------------------------------------------------------- menu etc
 
 function MenuModal() {
+  const tr = useT();
   const compact = useCompact();
   // Back from Settings or the rules opened here: the row that opened them takes the focus again.
   const [row] = useState(takeMenuRow);
@@ -918,19 +932,19 @@ function MenuModal() {
     <Modal onClose={close} initialFocus={row ? `[data-row="${row}"]` : undefined}>
       {/* On desktop this is the door button's question; on phones the menu, with the toolbar,
           supply and log in it too. */}
-      <h3>{compact ? 'Menu' : online ? 'Leave this table?' : 'Leave this game?'}</h3>
-      <p className="sub">{online ? <OnlineMenuNote /> : 'Your game is saved as you play: Continue picks it up from the menu.'}</p>
+      <h3>{compact ? tr("Menu") : online ? tr("Leave this table?") : tr("Leave this game?")}</h3>
+      <p className="sub">{online ? <OnlineMenuNote /> : tr("Your game is saved as you play: Continue picks it up from the menu.")}</p>
       {compact && <MenuExtras />}
       {online && <OnlineMenuFooter />}
       {!online && (
         <div className="footer">
           <button className="btn ghost" onClick={() => void session.quitToTitle()}>
             <ExitIcon size={18} />
-            Back to title
+            {tr("Back to title")}
           </button>
           <span className="footer-gap" aria-hidden />
           <button className="btn gold" onClick={close}>
-            Keep playing
+            {tr("Keep playing")}
           </button>
         </div>
       )}
@@ -966,6 +980,7 @@ function OnlineMenuNote() {
 }
 
 function OnlineMenuFooter() {
+  const tr = useT();
   const { watching, over } = useOnlineMenu();
   // (Watching, or with the game over, leaving changes nothing: no need to ask.)
   const away = () => (watching || over ? void session.leaveTable() : askLeave('leave'));
@@ -981,10 +996,10 @@ function OnlineMenuFooter() {
       <span className="footer-gap" aria-hidden />
       <button className="btn ghost" onClick={away}>
         <ExitIcon size={18} />
-        Back to title
+        {tr("Back to title")}
       </button>
       <button className="btn gold" onClick={close}>
-        Keep playing
+        {tr("Keep playing")}
       </button>
     </div>
   );
@@ -996,6 +1011,7 @@ function OnlineMenuFooter() {
  * key pressed by accident keeps you at the table.
  */
 function LeaveModal() {
+  const tr = useT();
   const online = useUI((s) => s.online);
   const [what] = useState(() => leaveAsk);
   const [going, setGoing] = useState(false);
@@ -1029,7 +1045,7 @@ function LeaveModal() {
         </button>
         <span className="footer-gap" aria-hidden />
         <button className="btn gold leave-stay" onClick={back}>
-          Stay
+          {tr("Stay")}
         </button>
       </div>
     </Modal>
@@ -1037,6 +1053,7 @@ function LeaveModal() {
 }
 
 function MenuExtras() {
+  const tr = useT();
   const muted = useUI((s) => s.muted);
   const paused = useUI((s) => s.paused);
   const binds = useUI((s) => s.settings.keys);
@@ -1052,7 +1069,7 @@ function MenuExtras() {
   const income = useIncome();
   const extras = useSupplyExtras();
   const counted = useUI((s) => s.settings.supplyCounts);
-  const { all: earning, text: earned } = incomeLine(income);
+  const { all: earning, text: earned } = incomeLine(income, tr.language);
   // (The set's own icons where it has them, as the toolbar shows them; the view's target is drawn here.)
   const glyph = (d: ReactNode) => (
     <svg className="line-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
@@ -1066,8 +1083,8 @@ function MenuExtras() {
           // (Its name says what pressing does, so no pressed state as well: "Carry on, pressed" read as paused twice over.)
           <button className="menu-row" onClick={() => (close(), session.setPaused(!paused))}>
             {paused ? glyph(<path d="M8 5v14l11-7z" />) : <LineIcon name="pause" size={20} />}
-            {paused ? 'Carry on' : 'Pause'}
-            {(paused || pauseKey) && <span className="menu-note">{paused ? 'Paused' : pauseKey}</span>}
+            {paused ? tr("Carry on") : tr("Pause")}
+            {(paused || pauseKey) && <span className="menu-note">{paused ? tr("Paused") : pauseKey}</span>}
           </button>
         )}
         <button className="menu-row" onClick={() => (close(), resetCurrentView())}>
@@ -1078,29 +1095,29 @@ function MenuExtras() {
               <path d="M12 2v3M12 19v3M2 12h3M19 12h3" />
             </>,
           )}
-          Reset the view
-          <span className="menu-note">{off ? 'Moved' : 'At home'}</span>
+          {tr("Reset the view")}
+          <span className="menu-note">{off ? tr("Moved") : tr("At home")}</span>
         </button>
         <button className="menu-row" data-row="rules" onClick={() => openFromMenu('rules')}>
           <LineIcon name="book" size={20} />
-          How to play
+          {tr("How to play")}
         </button>
         <button className="menu-row" data-row="settings" onClick={() => openFromMenu('settings')}>
           <LineIcon name="gear" size={20} />
-          Settings
+          {tr("Settings")}
         </button>
         {/* (Pressed while the sound is on: the row is "Sound", not "Mute".) */}
         <button className="menu-row" onClick={() => setMuted(!muted)} aria-pressed={!muted}>
           <LineIcon name={muted ? 'muted' : 'sound'} size={20} />
-          Sound
+          {tr("Sound")}
           <span className="menu-note">
-            <Morph>{muted ? 'Off' : 'On'}</Morph>
+            <Morph>{muted ? tr("Off") : tr("On")}</Morph>
           </span>
         </button>
       </div>
       {devLeft !== null && (
-        <section className="menu-section" aria-label="Supply">
-          <h4>Supply</h4>
+        <section className="menu-section" aria-label={tr("Supply")}>
+          <h4>{tr("Supply")}</h4>
           <div className="menu-supply">
             {RESOURCES.map((r) => (
               <div key={r} className="bank-stack" role="img" aria-label={`${CARD_NAMES[r]} in supply${counted ? `: ${bank[r]}` : ''}${earning > 0 ? `, about ${perRoll(income![r])} a roll for you` : ''}`}>
@@ -1139,8 +1156,8 @@ function MenuExtras() {
         </section>
       )}
       {hasLog && (
-        <section className="menu-section" aria-label="Game log">
-          <h4>Game log</h4>
+        <section className="menu-section" aria-label={tr("Game log")}>
+          <h4>{tr("Game log")}</h4>
           <div className="menu-log">
             <LogEntries limit={80} />
           </div>
@@ -1152,6 +1169,7 @@ function MenuExtras() {
 
 /** Your development cards, to read and play (the compact HUD's Cards chip opens this). */
 function DevCardsModal() {
+  const tr = useT();
   const view = useUI((s) => s.view);
   const me = useUI((s) => s.me);
   const busy = useUI((s) => s.busy);
@@ -1163,9 +1181,9 @@ function DevCardsModal() {
   const playing = groups.some((g) => g.canPlay);
   return (
     <Modal onClose={close}>
-      <h3>Development cards</h3>
+      <h3>{tr("Development cards")}</h3>
       {groups.length === 0 ? (
-        <p className="devcards-empty">None yet. One costs wool, wheat and ore: a Knight, Road Crew, Invention, Hoarder or a Victory Point.</p>
+        <p className="devcards-empty">{tr("None yet. One costs wool, wheat and ore: a Knight, Road Crew, Invention, Hoarder or a Victory Point.")}</p>
       ) : (
         <div className="devcards-list">
           {groups.map((g) => (
@@ -1174,19 +1192,19 @@ function DevCardsModal() {
               {/* The card's rule at a size that reads (the card's own lettering is small). */}
               <p className="devcards-rule">
                 {g.count > 1 ? `${g.count} × ` : ''}
-                {DEV_TEXT[g.type]}
+                {tr.copy(DEV_TEXT[g.type])}
               </p>
               {g.canPlay ? (
                 <button
                   className="btn gold"
-                  aria-label={`Play ${DEV_NAMES[g.type]}: ${DEV_TEXT[g.type]}`}
+                  aria-label={tr.format('playDevelopment', { card: tr.copy(DEV_NAMES[g.type]), description: tr.copy(DEV_TEXT[g.type]) })}
                   onClick={() => {
                     // Its own dialog (Invention, Hoarder) replaces this one; the others play straight away.
                     if (g.type !== 'invention' && g.type !== 'monopoly') close();
                     playDev(g.type);
                   }}
                 >
-                  Play
+                  {tr.format('playDevelopmentButton', {})}
                 </button>
               ) : (
                 <span className="setting-note">{devReason(view, me, busy, g)}</span>
@@ -1198,12 +1216,12 @@ function DevCardsModal() {
       <div className="footer">
         {/* (It stays open, so the card you bought is there to see in your hand.) */}
         <ReasonButton className="btn ghost" reason={buy} onClick={() => buyDevCard()}>
-          Buy one
-          {RESOURCES.flatMap((r) => Array.from({ length: COSTS.devCard[r] }, (_, i) => <img key={`${r}${i}`} className="ui-icon" width={16} height={16} src={asset(CARD_ICON[r])} alt={CARD_NAMES[r]} />))}
+          {tr("Buy one")}
+          {RESOURCES.flatMap((r) => Array.from({ length: COSTS.devCard[r] }, (_, i) => <img key={`${r}${i}`} className="ui-icon" width={16} height={16} src={asset(CARD_ICON[r])} alt={tr.copy(CARD_NAMES[r])} />))}
         </ReasonButton>
         <span className="footer-gap" aria-hidden />
         <button className={`btn ${playing ? 'ghost' : 'gold'}`} onClick={close}>
-          Done
+          {tr("Done")}
         </button>
       </div>
     </Modal>
@@ -1215,6 +1233,7 @@ function DevCardsModal() {
  * dialog is closed, so nothing else would bring it back.)
  */
 export function ResultsReturn() {
+  const tr = useT();
   const show = useUI((s) => s.screen === 'game' && s.modal === null && s.view?.phase === 'gameOver');
   return (
     <AnimatePresence>
@@ -1222,7 +1241,7 @@ export function ResultsReturn() {
         <motion.div key="results" className="results-return" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 8, transition: { duration: 0.15 } }} transition={{ type: 'spring', duration: 0.35, bounce: 0 }}>
           <button className="btn gold" onClick={() => useUI.getState().set({ modal: 'gameover' })}>
             <LineIcon name="trophy" size={18} />
-            Back to the results
+            {tr("Back to the results")}
           </button>
         </motion.div>
       )}

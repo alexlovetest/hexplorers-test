@@ -3,7 +3,7 @@
 // came next). Duplicates are re-acknowledged, never applied twice.
 
 import { describe, expect, it } from 'vitest';
-import { RESOURCES, cards, type Action, type Resource } from '../../src/engine';
+import { DEFAULT_OPTIONS, RESOURCES, cards, type Action, type Resource } from '../../src/engine';
 import { Table } from '../../server/room/table';
 import { play, serverState, startTable, type Client, type TestTable } from './harness';
 
@@ -78,7 +78,7 @@ describe('stale answers', () => {
   it('never marks an active player’s own expansion turn moves stale', () => {
     const t = new Table(
       [{ name: 'A', color: 'red', isBot: false }, { name: 'B', color: 'blue', isBot: false }, { name: 'C', color: 'white', isBot: false }],
-      { seed: 7, rng: 'chacha20' },
+      { ...DEFAULT_OPTIONS, playerCount: 3, seed: 7, rng: 'chacha20' },
       '0'.repeat(64),
       () => 'normal',
     );

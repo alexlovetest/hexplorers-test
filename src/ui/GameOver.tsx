@@ -1,3 +1,4 @@
+import { useT } from '../i18n';
 // The game's results: the standings, the dice and who earned what. Loaded on demand (see
 // Modals.tsx); "View the island" closes it over the finished board, and ResultsReturn (in
 // Modals.tsx) brings it back.
@@ -26,6 +27,7 @@ const ShareResult = lazy(() => import('./online/Results').then((m) => ({ default
 
 /** Dice histogram against the expected distribution, and cards each player earned. */
 function GameStatsPanel() {
+  const tr = useT();
   const view = useUI((s) => s.view);
   if (!view) return null;
   const st = session.stats;
@@ -34,7 +36,7 @@ function GameStatsPanel() {
   return (
     <div className="stats-grid">
       <div>
-        <div className="stats-title">Dice rolls · {rolled}</div>
+        <div className="stats-title">{tr("Dice rolls ·")} {rolled}</div>
         <div className="dice-hist" role="img" aria-label={`Dice totals: ${st.rolls.slice(2).map((n, i) => `${i + 2}: ${n}`).join(', ')}`}>
           {st.rolls.slice(2).map((n, i) => {
             const total = i + 2;
@@ -51,10 +53,10 @@ function GameStatsPanel() {
             );
           })}
         </div>
-        <div className="stats-note">Line marks the expected count for this many rolls.</div>
+        <div className="stats-note">{tr("Line marks the expected count for this many rolls.")}</div>
       </div>
       <div>
-        <div className="stats-title">Cards from production</div>
+        <div className="stats-title">{tr("Cards from production")}</div>
         <div className="prod-list">
           {view.players.map((p) => (
             <div key={p.id} className="prod-row">
@@ -86,6 +88,7 @@ const COLUMNS: [string, UiIconName][] = [
 ];
 
 export function GameOverModal() {
+  const tr = useT();
   const view = useUI((s) => s.view);
   const me = useUI((s) => s.me);
   const replay = useUI((s) => s.replay !== null);
@@ -102,7 +105,7 @@ export function GameOverModal() {
       console.error('could not start the game', e);
       session.end();
       useUI.getState().set({ screen: 'title', view: null, modal: null });
-      showError("That game couldn't start. Try again from the title.", 6000);
+      showError(tr("That game couldn't start. Try again from the title."), 6000);
       setAgain(false);
     });
   };
@@ -136,29 +139,29 @@ export function GameOverModal() {
         <span className="results-emblem" aria-hidden>
           <LineIcon name={winner === null ? 'flag' : iWon ? 'trophy' : 'crown'} size={28} />
         </span>
-        <h3>{winner === null ? 'The island is lost.' : iWon ? 'Victory! The island is yours.' : `${view.players[winner].name} wins!`}</h3>
+        <h3>{winner === null ? tr("The island is lost.") : iWon ? tr("Victory! The island is yours.") : tr.format('gameWinner', { player: view.players[winner].name })}</h3>
       </div>
       <p className="sub">
-        {winner === null ? `Pollution has taken it after ${view.turn} turns, and nobody wins.${steward !== null ? ` ${view.players[steward].name}, the Steward, is honoured.` : ''}` : `Final standings after ${view.turn} turns.`}
+        {winner === null ? `Pollution has taken it after ${view.turn} turns, and nobody wins.${steward !== null ? ` ${view.players[steward].name}, the Steward, is honoured.` : ''}` : tr.format('finalTurns', { count: view.turn })}
       </p>
       <div className="standings-wrap">
         <table className="standings">
           <thead>
             <tr>
-              <th scope="col">Player</th>
+              <th scope="col">{tr("Player")}</th>
               {columns.map(([name, icon]) => (
-                <th key={name} scope="col" title={name} aria-label={name}>
+                <th key={name} scope="col" title={tr.copy(name)} aria-label={tr.copy(name)}>
                   <Icon name={icon} size={22} />
-                  <span className="standings-name">{name}</span>
+                  <span className="standings-name">{tr.copy(name)}</span>
                 </th>
               ))}
               {expansions && (
-                <th scope="col" title="Expansions" aria-label="Expansions">
+                <th scope="col" title={tr("Expansions")} aria-label={tr("Expansions")}>
                   <Icon name="vp" size={22} />
-                  <span className="standings-name">Expansions</span>
+                  <span className="standings-name">{tr("Expansions")}</span>
                 </th>
               )}
-              <th scope="col">Total</th>
+              <th scope="col">{tr("Total")}</th>
             </tr>
           </thead>
           <tbody>
@@ -170,7 +173,7 @@ export function GameOverModal() {
                   {p.id === winner && (
                     <span className="standings-crown">
                       <LineIcon name="crown" size={14} />
-                      <span className="sr-only"> (winner)</span>
+                      <span className="sr-only"> ({tr('winner')})</span>
                     </span>
                   )}
                 </th>
@@ -200,18 +203,18 @@ export function GameOverModal() {
       <div className="footer results-actions">
         <button className="btn ghost bare" disabled={again} onClick={viewIsland}>
           <LineIcon name="eye" size={18} />
-          View the island
+          {tr("View the island")}
         </button>
         {session.lastGame && !session.room && (
           <button className="btn ghost bare" disabled={again} onClick={() => run(() => session.watchReplay(session.lastGame!))}>
             <LineIcon name="hourglass" size={18} />
-            Watch replay
+            {tr("Watch replay")}
           </button>
         )}
         <span className="footer-gap" aria-hidden />
         <button className="btn ghost" disabled={again} onClick={() => void session.quitToTitle()}>
           <LineIcon name="home" size={18} />
-          Back to title
+          {tr("Back to title")}
         </button>
         {/* (Online the game was the room's: the next voyage is the room's to make, for the same table, and its replay the room's to offer. Spectators from the quay can watch or share, never hijack Sail again.) */}
         {session.room && (
@@ -232,7 +235,7 @@ export function GameOverModal() {
                 }}
               >
                 <LineIcon name="ship" size={18} />
-                <Morph>{again ? 'Setting sail…' : 'Sail again'}</Morph>
+                <Morph>{again ? tr("Setting sail…") : 'Sail again'}</Morph>
               </button>
             )}
             <Suspense fallback={null}>
@@ -251,7 +254,7 @@ export function GameOverModal() {
             }}
           >
             <LineIcon name="ship" size={18} />
-            <Morph>{again ? 'Setting sail…' : 'Play again'}</Morph>
+            <Morph>{again ? tr("Setting sail…") : tr("Play again")}</Morph>
           </button>
         )}
       </div>

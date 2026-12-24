@@ -3,11 +3,13 @@ import { configDefaults } from 'vitest/config';
 import react from '@vitejs/plugin-react';
 import { fileURLToPath } from 'node:url';
 import { execSync } from 'node:child_process';
-import { onlinePlay } from './server/node/vite.ts';
+import { LOOPBACK } from './server/node/listener.ts';
+import { onlinePlay, privateFilePatterns, protectLocalFiles } from './server/node/vite.ts';
 
 // (The project's own folder: the watcher's exclusions are anchored to it, so they never catch the project itself when its path runs through one of them.)
 const here = fileURLToPath(new URL('.', import.meta.url));
 const timeoutScale = Number(process.env.TEST_TIMEOUT_SCALE) > 0 ? Number(process.env.TEST_TIMEOUT_SCALE) : 1;
+const devOnline = process.env.HEXP_DEV_ONLINE === '1';
 
 /**
  * The fonts the loading screen and the title use, preloaded from the page itself: otherwise the
@@ -39,11 +41,12 @@ function buildId() {
   return `${commit}-${new Date().toISOString().slice(0, 16).replace(/[-:T]/g, '')}`;
 }
 
-export default defineConfig({
+export default defineConfig(({ isSsrBuild }) => ({
   define: { __BUILD__: JSON.stringify(buildId()) },
-  plugins: [react(), onlinePlay(), preloadFonts([/lilita-one-latin-400-normal-/, /fraunces-latin-wght-normal-/, /google-sans-flex-latin-wght-normal-/])],
+  plugins: [protectLocalFiles(), react(), ...(devOnline ? [onlinePlay()] : []), preloadFonts([/lilita-one-latin-400-normal-/, /fraunces-latin-wght-normal-/, /google-sans-flex-latin-wght-normal-/])],
   build: {
     target: 'es2022',
+    copyPublicDir: !isSsrBuild,
     // three.js (its WebGPU build) is about 1 MB minified by itself and can't be split further; the
     // limit sits just above it, so the warning still speaks up for anything else that grows.
     chunkSizeWarningLimit: 1100,
@@ -62,7 +65,13 @@ export default defineConfig({
     },
   },
   // (Local tool state, screenshots, online play's data and the built server change while it runs: they mustn't reload its pages.)
-  server: { port: 5173, host: true, watch: { ignored: [`${here}.claude/**`, `${here}shots/**`, `${here}.data/**`, `${here}dist-server/**`] } },
+  server: {
+    port: 5173,
+    host: LOOPBACK,
+    fs: { strict: true, allow: [here], deny: privateFilePatterns },
+    watch: { ignored: [`${here}.claude/**`, `${here}shots/**`, `${here}.data/**`, `${here}dist-server/**`] },
+  },
+  preview: { host: LOOPBACK },
   // (The tiers and TEST_TIMEOUT_SCALE are tests/tier.ts's: the default timeouts stretch the same way,
   // and the quick tier leaves out the files that load three/webgpu.)
   test: {
@@ -72,4 +81,4 @@ export default defineConfig({
     testTimeout: 5000 * timeoutScale,
     hookTimeout: 10_000 * timeoutScale,
   },
-});
+}));

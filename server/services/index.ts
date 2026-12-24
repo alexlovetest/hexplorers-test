@@ -20,28 +20,13 @@ export const SERVICE_SCHEMA = [
   'CREATE INDEX IF NOT EXISTS notes_user_id ON notes(user, id)',
 ];
 
-/**
- * Tables of features that were taken out (the Daily Chart, Open waters, regattas, the shop, the
- * Discord activity, games by post). They are dropped, with their indexes, by the same batch that
- * makes the live ones: each statement is idempotent, so a database that never had them is fine.
- * (users.cosmetics, a column the shop wrote, is left where it is: nothing reads it.)
- */
-export const RETIRED_SCHEMA = [
-  'DROP TABLE IF EXISTS daily_plays',
-  'DROP TABLE IF EXISTS match_queue',
-  'DROP TABLE IF EXISTS regatta_heats',
-  'DROP TABLE IF EXISTS regatta_entries',
-  'DROP TABLE IF EXISTS regattas',
-  'DROP TABLE IF EXISTS entitlements',
-  'DROP TABLE IF EXISTS equipped',
-  'DROP TABLE IF EXISTS discord_rooms',
-  'DROP TABLE IF EXISTS voyages',
-  'DROP TABLE IF EXISTS vacations',
-];
-
-/** The service tables, made if missing (and the retired ones dropped): one batch, so a new Worker isolate waits on D1 once, not once a table. */
+/** Create missing service tables and indexes in one batch. Data migrations are a separate operation. */
 export async function migrate(db: ServiceDb) {
-  await db.batch([...SERVICE_SCHEMA, ...featureSchema(), ...RETIRED_SCHEMA].map((query) => ({ query, bindings: [] })));
+  const schema = [...SERVICE_SCHEMA, ...featureSchema()];
+  if (schema.some((query) => !/^CREATE (TABLE|INDEX) IF NOT EXISTS /i.test(query) || query.includes(';'))) {
+    throw new Error('Service bootstrap only accepts CREATE TABLE/INDEX IF NOT EXISTS.');
+  }
+  await db.batch(schema.map((query) => ({ query, bindings: [] })));
 }
 
 /** Where the services reach the rooms (to make one: POST init on a fresh code). */

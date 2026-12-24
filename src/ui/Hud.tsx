@@ -1,3 +1,4 @@
+import { formatMessage, message, translateCopy, useT, type DisplayText, type Language } from '../i18n';
 import { memo, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { bindHint, type BindAction } from '../game/bindings';
 import { AnimatePresence, motion, useIsPresent, useReducedMotionConfig } from 'motion/react';
@@ -43,7 +44,7 @@ import { AvatarFace } from './Avatar';
 import { SeatMark } from './SeatMark';
 import { Presence, SeatMenu, SeatOnline } from './Presence';
 import { ViewToggle } from './FlatBoard';
-import { explain, extraBuildReason, placingText, whyNot, type ActionKey } from './why';
+import { explain, extraBuildReason, placingText, localizeReason, whyNot, type ActionKey } from './why';
 import { describeCards, incomeBeyond, perRoll } from './advice';
 import { useCompact } from './useCompact';
 import { ErrorBoundary } from './ErrorBoundary';
@@ -112,6 +113,7 @@ function Thinking() {
  * in words what the big HUD only says in tooltips (hidden points, the seat's mark).
  */
 export const PlayerPanel = memo(function PlayerPanel({ state, id, me, thinking, anchor = true }: { state: GameState; id: PlayerId; me: PlayerId | null; thinking: boolean; anchor?: boolean }) {
+  const tr = useT();
   const p = state.players[id];
   const hand = useHand(id);
   const pal = PLAYER_PALETTE[p.color];
@@ -134,7 +136,7 @@ export const PlayerPanel = memo(function PlayerPanel({ state, id, me, thinking, 
       ? `Longest Route holder (${p.longestRoad} roads · +2 VP)`
       : routeLeader
         ? `Longest continuous route · needs ${routeNeed} to take Longest Route from ${routeLeader.name}`
-        : 'Longest continuous route · 5+ claims Longest Route (+2 VP)';
+        : tr("Longest continuous route · 5+ claims Longest Route (+2 VP)");
   const armyLeader = state.largestArmyHolder !== null ? state.players[state.largestArmyHolder] : null;
   const armyNeed = armyLeader ? armyLeader.playedKnights + 1 : 3;
   const armyTip =
@@ -142,7 +144,7 @@ export const PlayerPanel = memo(function PlayerPanel({ state, id, me, thinking, 
       ? `Biggest Army holder (${p.playedKnights} knights · +2 VP)`
       : armyLeader
         ? `Knights played · needs ${armyNeed} to take Biggest Army from ${armyLeader.name}`
-        : 'Knights played · 3+ claims Biggest Army (+2 VP)';
+        : tr("Knights played · 3+ claims Biggest Army (+2 VP)");
   // What the expansions count, for every seat (it's all public): coins, fish, prisoners, defence,
   // and the tiles that move the winning line. With no development cards, their stat gives way to
   // the guilds' ventures held, or goes.
@@ -152,8 +154,8 @@ export const PlayerPanel = memo(function PlayerPanel({ state, id, me, thinking, 
   const marks = marksOf(state, id);
   const awards = state.longestRoadHolder === id || state.largestArmyHolder === id || marks.length > 0;
   // Where the points come from, as the table can see it (the hidden cards only for your own).
-  const vpParts = pointsInWords(state, id, id === me || state.phase === 'gameOver');
-  const vpTip = `${id === me ? 'Your points' : 'Visible points'}: ${vpParts}`;
+  const vpParts = pointsInWords(state, id, id === me || state.phase === 'gameOver', tr.language);
+  const vpTip = `${id === me ? tr("Your points") : tr("Visible points")}: ${vpParts}`;
   return (
     <motion.div
       layout
@@ -166,19 +168,19 @@ export const PlayerPanel = memo(function PlayerPanel({ state, id, me, thinking, 
       {anchor && id !== me && <SpeechBubble player={id} />}
       <div className="avatar">
         <AvatarFace code={avatarIdx} name={p.name} color={p.color} />
-        <span className="avatar-mark" title="Their mark, also on their buildings">
+        <span className="avatar-mark" title={tr('Their mark, also on their buildings')}>
           <SeatMark seat={id} color={pal.ui} size={11} />
         </span>
         <Presence player={id} />
         {id !== me && <SeatMenu player={id} />}
       </div>
-      <div className="pname" title={p.name}>
-        {p.name}
-        {id === me && p.name.toLowerCase() !== 'you' && <span className="you-tag">you</span>}
+      <div className="pname" title={id === me && p.name === 'You' ? tr('You') : p.name}>
+        {id === me && p.name === 'You' ? tr('You') : p.name}
+        {id === me && p.name.toLowerCase() !== 'you' && <span className="you-tag">{tr('you')}</span>}
         {paired && <span className="paired-tag">paired</span>}
         {thinking && <Thinking />}
       </div>
-      <div className="vp tip" data-tip={vpTip} tabIndex={anchor ? 0 : undefined} role="img" aria-label={`${vp} victory points: ${vpParts}`}>
+      <div className="vp tip" data-tip={vpTip} tabIndex={anchor ? 0 : undefined} role="img" aria-label={`${tr.format('victoryPoints', { count: vp })}: ${vpParts}`}>
         <span className="vp-num">
           {vpDelta && vpDelta.delta > 0 && <motion.span key={`f${vpDelta.seq}`} className="vp-flash" initial={{ opacity: 0.9, scale: 0.6 }} animate={{ opacity: 0, scale: 1.6 }} transition={{ duration: 0.8 }} aria-hidden />}
           {vpDelta && (
@@ -191,12 +193,12 @@ export const PlayerPanel = memo(function PlayerPanel({ state, id, me, thinking, 
         <small>VP</small>
       </div>
       <div className="pstats">
-        <span className={`stat tip${many ? ' many' : ''}`} data-tip={many ? `Resource cards: over ${limit}, so a seven costs them half` : limit > 7 ? `Resource cards (town walls raise safe limit to ${limit})` : 'Resource cards'}>
-          <Icon name="cards" size={18} label={many ? `Resource cards, over ${limit}` : 'Resource cards'} /> <Morph>{held}</Morph>
+        <span className={`stat tip${many ? ' many' : ''}`} data-tip={many ? `Resource cards: over ${limit}, so a seven costs them half` : limit > 7 ? `Resource cards (town walls raise safe limit to ${limit})` : tr("Resource cards")}>
+          <Icon name="cards" size={18} label={many ? `Resource cards, over ${limit}` : tr("Resource cards")} /> <Morph>{held}</Morph>
         </span>
         {devs && (
-          <span className="stat tip" data-tip="Development cards">
-            <Icon name="devcard" size={18} label="Development cards" /> <Morph>{p.devCards.length}</Morph>
+          <span className="stat tip" data-tip={tr("Development cards")}>
+            <Icon name="devcard" size={18} label={tr("Development cards")} /> <Morph>{p.devCards.length}</Morph>
           </span>
         )}
         {ventures !== null && (
@@ -207,12 +209,12 @@ export const PlayerPanel = memo(function PlayerPanel({ state, id, me, thinking, 
         {/* Knights and routes only once there is something to count. */}
         {p.playedKnights > 0 && (
           <span className="stat tip" data-tip={armyTip}>
-            <Icon name="knight" size={18} label="Knights played" /> <Morph>{p.playedKnights}</Morph>
+            <Icon name="knight" size={18} label={tr("Knights played")} /> <Morph>{p.playedKnights}</Morph>
           </span>
         )}
         {p.longestRoad > 1 && (
           <span className="stat tip" data-tip={routeTip}>
-            <Icon name="route" size={18} label="Longest route" /> <Morph>{p.longestRoad}</Morph>
+            <Icon name="route" size={18} label={tr("Longest route")} /> <Morph>{p.longestRoad}</Morph>
           </span>
         )}
         {holds.map((h) => (
@@ -227,13 +229,13 @@ export const PlayerPanel = memo(function PlayerPanel({ state, id, me, thinking, 
         <div className="pawards">
           <AnimatePresence initial={false}>
             {state.longestRoadHolder === id && (
-              <motion.span key="route" className="badge-award tip" data-tip="Longest Route: +2 victory points" initial={{ opacity: 0, scale: 0.85 }} animate={{ opacity: 1, scale: 1, transition: SPRING_UI }} exit={{ opacity: 0, scale: 0.85, transition: EXIT }}>
-                <Icon name="route" size={14} /> Route +2
+              <motion.span key="route" className="badge-award tip" data-tip={tr("Longest Route: +2 victory points")} initial={{ opacity: 0, scale: 0.85 }} animate={{ opacity: 1, scale: 1, transition: SPRING_UI }} exit={{ opacity: 0, scale: 0.85, transition: EXIT }}>
+                <Icon name="route" size={14} /> {tr("Route +2")}
               </motion.span>
             )}
             {state.largestArmyHolder === id && (
-              <motion.span key="army" className="badge-award tip" data-tip="Biggest Army: +2 victory points" initial={{ opacity: 0, scale: 0.85 }} animate={{ opacity: 1, scale: 1, transition: SPRING_UI }} exit={{ opacity: 0, scale: 0.85, transition: EXIT }}>
-                <Icon name="knight" size={14} /> Army +2
+              <motion.span key="army" className="badge-award tip" data-tip={tr("Biggest Army: +2 victory points")} initial={{ opacity: 0, scale: 0.85 }} animate={{ opacity: 1, scale: 1, transition: SPRING_UI }} exit={{ opacity: 0, scale: 0.85, transition: EXIT }}>
+                <Icon name="knight" size={14} /> {tr("Army +2")}
               </motion.span>
             )}
             {marks.map((m) => (
@@ -249,7 +251,7 @@ export const PlayerPanel = memo(function PlayerPanel({ state, id, me, thinking, 
           <SeatMark seat={id} color={pal.ui} size={12} />
           <span>
             {id === me ? 'Your mark, on your buildings.' : 'Their mark, on their buildings.'}{' '}
-            {id === me ? (hidden > 0 ? `Your points include ${hidden} hidden Victory Point card${hidden === 1 ? '' : 's'}.` : '') : state.phase === 'gameOver' ? '' : 'Hidden Victory Point cards aren’t counted until the end.'}
+            {id === me ? (hidden > 0 ? `Your points include ${hidden} hidden Victory Point card${hidden === 1 ? '' : 's'}.` : '') : state.phase === 'gameOver' ? '' : tr("Hidden Victory Point cards aren’t counted until the end.")}
           </span>
         </p>
       )}
@@ -261,17 +263,17 @@ export const PlayerPanel = memo(function PlayerPanel({ state, id, me, thinking, 
  * A seat's points by where they come from: "2 settlements, 1 city, Longest Route +2, 1 guild seat
  * +2, Port Captain +2" (each expansion's named: see game/points.ts).
  */
-function pointsInWords(s: GameState, id: PlayerId, withHidden: boolean): string {
+function pointsInWords(s: GameState, id: PlayerId, withHidden: boolean, language: Language): string {
   const b = victoryBreakdown(s, id);
   const parts = [
-    b.settlements > 0 && `${b.settlements} house${b.settlements === 1 ? '' : 's'}`,
-    b.cities > 0 && `${b.cities} town${b.cities === 1 ? '' : 's'}`,
-    b.longestRoad && 'Longest Route +2',
-    b.largestArmy && 'Biggest Army +2',
+    b.settlements > 0 && formatMessage(language, message('houseCount', { count: b.settlements })),
+    b.cities > 0 && formatMessage(language, message('townCount', { count: b.cities })),
+    b.longestRoad && translateCopy(language, 'Longest Route +2'),
+    b.largestArmy && translateCopy(language, 'Biggest Army +2'),
     ...pointParts(s, id).map((x) => `${x.words} ${signed(x.n)}`),
     withHidden && b.victoryCards > 0 && `${b.victoryCards} hidden VP card${b.victoryCards === 1 ? '' : 's'}`,
   ].filter((x): x is string => !!x);
-  return parts.length ? parts.join(', ') : 'none yet';
+  return parts.length ? parts.join(', ') : translateCopy(language, 'none yet');
 }
 
 // --------------------------------------------------------------------- bank
@@ -297,11 +299,13 @@ export function useIncome() {
 }
 
 /** "≈ 2.40 cards a roll (0.50 of them oil)": your buildings' yield in all, saying what the supply doesn't show. */
-export function incomeLine(income: ReturnType<typeof useIncome>): { all: number; text: string } {
+export function incomeLine(income: ReturnType<typeof useIncome>, language: Language = 'en'): { all: number; text: string } {
   if (!income) return { all: 0, text: '' };
   const beyond = incomeBeyond(income);
   const all = RESOURCES.reduce((t, r) => t + income[r], 0) + beyond.amount;
-  return { all, text: `≈ ${perRoll(all)} cards a roll${beyond.amount > 0 ? ` (${perRoll(beyond.amount)} of them ${beyond.words})` : ''}` };
+  const total = formatMessage(language, message('incomePerRoll', { amount: perRoll(all) }));
+  const extra = beyond.amount > 0 ? formatMessage(language, message('incomeExtra', { amount: perRoll(beyond.amount), kind: beyond.words })) : '';
+  return { all, text: extra ? `${total} (${extra})` : total };
 }
 
 /** The kinds of card the supply holds beyond the resources, when the expansions bring them (commodities with the guilds, oil with Oil). */
@@ -333,10 +337,11 @@ export function YieldPips({ per }: { per: number }) {
 
 /** One of the supply's stacks: the card's icon, how many are left, and under it what your buildings draw on an average roll. */
 const BankStack = memo(function BankStack({ kind, left, income, earning, counted }: { kind: Card; left: number; income: (CardCounts & { picks: number }) | null; earning: number; counted: boolean }) {
+  const tr = useT();
   const per = earning > 0 ? income![kind] : 0;
   const ways = Math.round(per * 36);
   // (With the counts hidden, Settings, Play, the stack says only what it is.)
-  const tip = `${CARD_NAMES[kind]}${counted ? `: ${left} in supply` : ''}${ways > 0 ? `; your buildings draw it ${ways} ways in 36 (about ${perRoll(per)} a roll)` : ''}`;
+  const tip = `${tr.copy(CARD_NAMES[kind])}${counted ? `: ${left} in supply` : ''}${ways > 0 ? `; your buildings draw it ${ways} ways in 36 (about ${perRoll(per)} a roll)` : ''}`;
   return (
     <div className={`bank-stack tip${counted ? '' : ' uncounted'}`} data-tip={tip} data-anchor={`bank-${kind}`} data-kind={kind} role="img" aria-label={tip}>
       <img src={asset(CARD_ICON[kind])} alt="" draggable={false} />
@@ -351,6 +356,7 @@ const BankStack = memo(function BankStack({ kind, left, income, earning, counted
 });
 
 export function TopRight() {
+  const tr = useT();
   const has = useUI((s) => s.view !== null);
   const devLeft = useUI((s) => s.view?.devDeck.length ?? 0);
   const devs = useUI((s) => (s.view ? devCardsInGame(s.view) : false));
@@ -360,37 +366,37 @@ export function TopRight() {
   const set = useUI((s) => s.set);
   const counted = useUI((s) => s.settings.supplyCounts);
   if (!has) return null;
-  const { all: earning, text: earned } = incomeLine(income);
+  const { all: earning, text: earned } = incomeLine(income, tr.language);
   return (
     <div className="topright" data-hud-obstacle="topright">
       <div className="toolbar parchment">
         <ResetViewButton />
         <ChatButton />
-        <button className="icon-btn tip" data-tip="Rules" onClick={() => (sfx.play('click', { volume: 0.65 }), set({ modal: 'rules' }))} aria-label="Rules">
+        <button className="icon-btn tip" data-tip={tr("Rules")} onClick={() => (sfx.play('click', { volume: 0.65 }), set({ modal: 'rules' }))} aria-label={tr("Rules")}>
           <Filled name="book">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" /><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" /></svg>
           </Filled>
         </button>
         <MuteButton />
-        <button className="icon-btn tip" data-tip="Settings" onClick={() => (sfx.play('click', { volume: 0.65 }), set({ modal: 'settings' }))} aria-label="Settings">
+        <button className="icon-btn tip" data-tip={tr("Settings")} onClick={() => (sfx.play('click', { volume: 0.65 }), set({ modal: 'settings' }))} aria-label={tr("Settings")}>
           <Filled name="gear">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" /></svg>
           </Filled>
         </button>
-        <button className="icon-btn tip" data-tip="Leave game" onClick={() => (sfx.play('click', { volume: 0.65 }), set({ modal: 'menu' }))} aria-label="Leave game">
+        <button className="icon-btn tip" data-tip={tr("Leave game")} onClick={() => (sfx.play('click', { volume: 0.65 }), set({ modal: 'menu' }))} aria-label={tr("Leave game")}>
           <ExitIcon />
         </button>
       </div>
       {/* The supply's stacks; under each, what your buildings draw from it on an average roll. The
           commodities and oil, when they're in play, stand in a row of their own under the resources. */}
       <div className={`bank parchment${earning > 0 ? ' with-income' : ''}${extras.length > 0 ? ' with-extras' : ''}`} data-anchor="bank" style={{ ['--cols' as string]: RESOURCES.length + (devs ? 1 : 0) }}>
-        <div className="section-label">Supply</div>
+        <div className="section-label">{tr("Supply")}</div>
         {RESOURCES.map((r) => (
           <BankStack key={r} kind={r} left={bank[r]} income={income} earning={earning} counted={counted} />
         ))}
         {devs && (
-          <div className="bank-stack devdeck tip" data-tip="Development cards left" data-anchor="devdeck">
-            <Icon name="devcard" size={28} label="Development cards left" />
+          <div className="bank-stack devdeck tip" data-tip={tr("Development cards left")} data-anchor="devdeck">
+            <Icon name="devcard" size={28} label={tr("Development cards left")} />
             <Morph>{devLeft}</Morph>
           </div>
         )}
@@ -417,11 +423,12 @@ export function TopRight() {
 
 /** Fits the 2D flat map or flies the 3D camera home; dim at home, lit once wandered. */
 export function ResetViewButton() {
+  const tr = useT();
   const off = useUI((s) => s.cameraOffHome);
   const binds = useUI((s) => s.settings.keys);
   const key = bindHint('home', binds);
   return (
-    <button className={`icon-btn tip reset-view${off ? ' away' : ''}`} data-tip={key ? `Reset view (${key})` : 'Reset view'} onClick={() => (sfx.play('click', { volume: 0.6 }), resetCurrentView())} aria-label="Reset view">
+    <button className={`icon-btn tip reset-view${off ? ' away' : ''}`} data-tip={key ? `${tr('Reset view')} (${key})` : tr("Reset view")} onClick={() => (sfx.play('click', { volume: 0.6 }), resetCurrentView())} aria-label={tr("Reset view")}>
       <Filled name="focus">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
           <circle cx="12" cy="12" r="7" />
@@ -434,11 +441,12 @@ export function ResetViewButton() {
 }
 
 function MuteButton() {
+  const tr = useT();
   const muted = useUI((s) => s.muted);
   const binds = useUI((s) => s.settings.keys);
   const key = bindHint('mute', binds);
   return (
-    <button className="icon-btn tip" data-tip={key ? `${muted ? 'Sound off' : 'Sound on'} (${key})` : muted ? 'Sound off' : 'Sound on'} onClick={() => setMuted(!muted)} aria-label="Mute" aria-pressed={muted}>
+    <button className="icon-btn tip" data-tip={key ? `${muted ? tr("Sound off") : tr("Sound on")} (${key})` : muted ? tr("Sound off") : tr("Sound on")} onClick={() => setMuted(!muted)} aria-label={tr("Mute")} aria-pressed={muted}>
       <Filled name={muted ? 'muted' : 'sound'}>
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
           <path d="M11 5 6 9H2v6h4l5 4z" />
@@ -456,6 +464,7 @@ const LOG_OPEN = 'exploratory.logOpen';
  * windows it keeps to the newest line until opened, and then lies over what is below it.
  */
 const LogPanel = memo(function LogPanel() {
+  const tr = useT();
   const empty = useUI((s) => s.log.length === 0);
   // A few lines by default; more on request (remembered).
   const [open, setOpen] = useState(() => {
@@ -488,7 +497,7 @@ const LogPanel = memo(function LogPanel() {
     <div className={`logpanel parchment${open ? ' open' : ''}${easing ? ' easing' : ''}`}>
       <LogEntries />
       {/* (One chevron, turned as the log opens, rather than swapped for another.) */}
-      <button className="log-toggle tip" data-tip={open ? 'Fewer lines' : 'More lines'} onClick={toggle} aria-expanded={open} aria-label={open ? 'Show fewer log lines' : 'Show more log lines'}>
+      <button className="log-toggle tip" data-tip={open ? tr("Fewer lines") : tr("More lines")} onClick={toggle} aria-expanded={open} aria-label={open ? tr("Show fewer log lines") : tr("Show more log lines")}>
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.25" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
           <path d="m6 9 6 6 6-6" />
         </svg>
@@ -502,6 +511,7 @@ const LogPanel = memo(function LogPanel() {
  * the live regions (see Live.tsx), which a dialog can't silence, so this list itself stays quiet.
  */
 export function LogEntries({ limit = 60 }: { limit?: number }) {
+  const tr = useT();
   const log = useUI((s) => s.log);
   const seats = useSeats();
   const reduce = useReducedMotionConfig();
@@ -520,22 +530,23 @@ export function LogEntries({ limit = 60 }: { limit?: number }) {
     return () => ro.disconnect();
   }, []);
   return (
-    <div className="entries" ref={ref} role="log" aria-label="Game log" aria-live="off" tabIndex={0}>
+    <div className="entries" ref={ref} role="log" aria-label={tr("Game log")} aria-live="off" tabIndex={0}>
       {log.slice(-limit).map((l) => {
         const seat = l.player !== null && seats[l.player] ? l.player : null;
-        return <LogRow key={l.id} text={l.text} seat={seat} color={seat !== null ? PLAYER_PALETTE[seats[seat].color as PlayerColor].ui : '#b9a37c'} />;
+        return <LogRow key={l.id} text={l.message ?? l.text} seat={seat} color={seat !== null ? PLAYER_PALETTE[seats[seat].color as PlayerColor].ui : '#b9a37c'} />;
       })}
     </div>
   );
 }
 
 /** One line of the log. (Memoised: a new line must not redraw the sixty before it.) */
-const LogRow = memo(function LogRow({ text, seat, color }: { text: string; seat: number | null; color: string }) {
+const LogRow = memo(function LogRow({ text, seat, color }: { text: DisplayText; seat: number | null; color: string }) {
+  const tr = useT();
   return (
     <div className="logline">
       <SeatMark seat={seat} color={color} size={9} />
       {/* One line each; the whole line is in the tooltip if it runs out of room. */}
-      <span className="log-text" title={plainLog(text)}>
+      <span className="log-text" title={plainLog(tr.text(text), tr.language)}>
         <LogText text={text} />
       </span>
     </div>
@@ -545,15 +556,17 @@ const LogRow = memo(function LogRow({ text, seat, color }: { text: string; seat:
 const TOKEN = /\{(\d+):(\w+)\}/;
 
 /** A log line's resource counts ("{2:wool}") in words, for its tooltip and for screen readers. */
-export function plainLog(text: string) {
-  return text.replace(new RegExp(TOKEN, 'g'), (_, n, r: Resource) => `${n} ${CARD_NAMES[r]}`);
+export function plainLog(text: string, language: Language = 'en') {
+  return text.replace(new RegExp(TOKEN, 'g'), (_, n, r: Resource) => `${n} ${translateCopy(language, CARD_NAMES[r])}`);
 }
 
 /** A log line with its resource counts drawn as icons (the count shown only above one). */
-export function LogText({ text }: { text: string }) {
+export function LogText({ text, compact = false }: { text: DisplayText; compact?: boolean }) {
+  const tr = useT();
+  const line = tr.text(text);
   return (
     <>
-      {text.split(/(\{\d+:\w+\})/).map((part, i) => {
+      {(compact ? line.replace(/^— | —$/g, '') : line).split(/(\{\d+:\w+\})/).map((part, i) => {
         const m = TOKEN.exec(part);
         if (!m) return part;
         const n = Number(m[1]);
@@ -561,7 +574,7 @@ export function LogText({ text }: { text: string }) {
         return (
           <span key={i} className="log-res">
             {n > 1 && <span aria-hidden>{n}</span>}
-            <img src={asset(CARD_ICON[r])} alt={`${n} ${CARD_NAMES[r]}`} draggable={false} />
+            <img src={asset(CARD_ICON[r])} alt={`${n} ${tr.copy(CARD_NAMES[r])}`} draggable={false} />
           </span>
         );
       })}
@@ -577,14 +590,15 @@ export function LogText({ text }: { text: string }) {
  * it is plain text.
  */
 export function HintBar() {
+  const tr = useT();
   const compact = useCompact();
   // (Placing a build from the dock leaves the status line empty: it says what to do then, and how to cancel. The phone's dock says it itself.)
-  const hint = useUI((s) => s.hint || (!compact && (s.interaction.kind === 'road' || s.interaction.kind === 'settlement' || s.interaction.kind === 'city') ? placingText(s.interaction.kind, s.interaction.kind === 'road' && !!s.interaction.free) : ''));
+  const hint = useUI((s) => s.hint || (!compact && (s.interaction.kind === 'road' || s.interaction.kind === 'settlement' || s.interaction.kind === 'city') ? placingText(s.interaction.kind, s.interaction.kind === 'road' && !!s.interaction.free, tr.language) : ''));
   return (
     <AnimatePresence>
       {hint && (
         <motion.div key="hint" className="hintbar" data-hud-obstacle="hint" aria-hidden initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0, transition: EASE_PROMPT }} exit={{ opacity: 0, y: -8, transition: EXIT }}>
-          {compact ? hint : <Morph>{hint}</Morph>}
+          {compact ? tr.text(hint) : <Morph>{tr.text(hint)}</Morph>}
         </motion.div>
       )}
     </AnimatePresence>
@@ -598,6 +612,7 @@ export function HintBar() {
  * refused rather than across the screen from it. Read out from Live.tsx.
  */
 export function ErrorBar() {
+  const tr = useT();
   const error = useUI((s) => s.error);
   const compact = useCompact();
   const [anchor, setAnchor] = useState<React.CSSProperties | undefined>();
@@ -608,7 +623,7 @@ export function ErrorBar() {
     <AnimatePresence mode="popLayout">
       {error && (
         <motion.div key={error} className={`errorbar${anchor ? ' docked' : ''}`} style={anchor} aria-hidden initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0, transition: EASE_PROMPT }} exit={{ opacity: 0, transition: EXIT }}>
-          {error}
+          {localizeReason(error, tr.language)}
         </motion.div>
       )}
     </AnimatePresence>
@@ -651,6 +666,7 @@ const TONE_RIBBON: Record<string, { band: string; dark: string; ink: string }> =
  * centre). What they say goes in the game log too, and that is what a screen reader hears.
  */
 export function Banners() {
+  const tr = useT();
   const banners = useUI((s) => s.banners);
   const seats = useSeats();
   const reduce = useReducedMotionConfig();
@@ -684,11 +700,11 @@ export function Banners() {
                 exit={reduce ? { opacity: 0, transition: { duration: 0.18 } } : { clipPath: 'inset(0 50% 0 50%)', transition: { delay: 0.12, duration: 0.36, ease: [0.65, 0, 0.35, 1] } }}
                 transition={{ duration: reduce ? 0.16 : 0.38, ease: [0.22, 1, 0.36, 1] }}
               >
-                <h2>{b.title}</h2>
+                <h2>{tr.text(b.title)}</h2>
               </motion.div>
               {b.subtitle && (
                 <motion.p className="banner-sub" initial={{ opacity: 0, y: reduce ? 0 : -6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: reduce ? 0 : -8, transition: tuck }} transition={{ delay: reduce ? 0 : 0.26, duration: 0.2 }}>
-                  {b.subtitle}
+                  {tr.text(b.subtitle)}
                 </motion.p>
               )}
               {b.art && (
@@ -828,6 +844,7 @@ function useHandFit() {
 }
 
 export function HandArea() {
+  const tr = useT();
   const view = useUI((s) => s.view);
   const me = useUI((s) => s.me);
   const busy = useUI((s) => s.busy);
@@ -862,8 +879,8 @@ export function HandArea() {
     <div className="hand-wrap" ref={fitRef} data-hud-obstacle="hand">
       {/* Slides aside when the development cards' panel appears or goes. */}
       <motion.div className={`hand parchment${held === 0 ? ' all-empty' : ''}`} data-anchor="hand" layout="position" layoutDependency={groups.length > 0} transition={{ type: 'spring', duration: 0.4, bounce: 0 }}>
-        <div className={`section-label${overLimit ? ' over-limit tip' : ''}`} data-tip={overLimit ? `Over your ${limit}-card limit: a seven discards half` : undefined}>
-          Your hand · <Morph>{held}</Morph>
+        <div className={`section-label${overLimit ? ' over-limit tip' : ''}`} data-tip={overLimit ? tr.format('handLimit', { limit }) : undefined}>
+          {tr("Your hand ·")} <Morph>{held}</Morph>
         </div>
         {/* Every kind in play: commodities and oil sit after the resources (an empty one is a slim slot). */}
         {cardKinds(view).map((r) => (
@@ -880,7 +897,7 @@ export function HandArea() {
         {groups.length > 0 && (
           <motion.div key="devhand" className="devhand parchment" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 8, transition: { duration: 0.2 } }} transition={{ type: 'spring', duration: 0.35, bounce: 0 }}>
             <div className="section-label">
-              Cards · <Morph>{p.devCards.length}</Morph>
+              {tr("Cards ·")} <Morph>{p.devCards.length}</Morph>
             </div>
             <AnimatePresence mode="popLayout">
               {groups.map((g) => (
@@ -896,15 +913,17 @@ export function HandArea() {
 
 /** One development card slot: disables pointer events as soon as its exit animation begins. */
 function DevSlotButton({ g, view, me, busy, slotKey }: { g: ReturnType<typeof devGroups>[number]; view: GameState; me: PlayerId; busy: boolean; slotKey: string }) {
+  const tr = useT();
   const present = useIsPresent();
   const canPlay = g.canPlay;
-  const why = devReason(view, me, busy, g);
-  const label = `${DEV_NAMES[g.type]}${g.count > 1 ? ` ×${g.count}` : ''}: ${DEV_TEXT[g.type]}`;
+  const rawReason = devReason(view, me, busy, g);
+  const why = rawReason && localizeReason(rawReason, tr.language);
+  const label = `${tr.copy(DEV_NAMES[g.type])}${g.count > 1 ? ` ×${g.count}` : ''}: ${tr.copy(DEV_TEXT[g.type])}`;
   return (
     <motion.button
       type="button"
       className={`devslot tip ${canPlay ? 'playable' : ''}`}
-      data-tip={canPlay ? `${label}. Click to play` : `${label}. ${why}`}
+      data-tip={canPlay ? `${label}. ${tr('Click to play')}` : `${label}. ${why}`}
       aria-label={canPlay ? `Play ${label}` : `${label}. ${why}`}
       aria-disabled={canPlay ? undefined : true}
       style={{ pointerEvents: present ? undefined : 'none' }}
@@ -915,7 +934,7 @@ function DevSlotButton({ g, view, me, busy, slotKey }: { g: ReturnType<typeof de
       exit={{ opacity: 0, y: -60, scale: 1.2 }}
       onClick={() => present && (canPlay ? playDev(g.type) : explain(why))}
     >
-      {g.fresh > 0 && <div className="new-tag">New</div>}
+      {g.fresh > 0 && <div className="new-tag">{tr("New")}</div>}
       {g.count > 1 && <div className="count">{g.count}</div>}
       <DevCard type={g.type} variant={g.count - 1} />
     </motion.button>
@@ -924,6 +943,7 @@ function DevSlotButton({ g, view, me, busy, slotKey }: { g: ReturnType<typeof de
 
 /** (Memoised, as is a supply stack: a new state redraws only the stacks whose count changed.) */
 const HandStack = memo(function HandStack({ r, n, trade, need = 0 }: { r: Card; n: number; trade: boolean; need?: number }) {
+  const tr = useT();
   const nChanged = useChanged(n);
   const delta = useDelta(n, 850);
   const layers = Math.min(n, 5);
@@ -965,13 +985,13 @@ const HandStack = memo(function HandStack({ r, n, trade, need = 0 }: { r: Card; 
   );
   if (trade) {
     return (
-      <button type="button" className={`stack tip ${n === 0 ? 'empty' : ''} tradeable${costState}`} data-anchor={`hand-${r}`} data-tip={`${CARD_NAMES[r]} · click to trade`} aria-label={`${CARD_NAMES[r]}: ${n}. Trade it`} onClick={() => tradeFromHand(r)} style={{ ['--tint' as string]: CARD_TINT[r] }}>
+      <button type="button" className={`stack tip ${n === 0 ? 'empty' : ''} tradeable${costState}`} data-anchor={`hand-${r}`} data-tip={tr.format('tradeResourceHint', { resource: tr.copy(CARD_NAMES[r]) })} aria-label={tr.format('tradeResource', { resource: tr.copy(CARD_NAMES[r]), count: n })} onClick={() => tradeFromHand(r)} style={{ ['--tint' as string]: CARD_TINT[r] }}>
         {content}
       </button>
     );
   }
   return (
-    <div className={`stack tip ${n === 0 ? 'empty' : ''}${costState}`} data-anchor={`hand-${r}`} data-tip={CARD_NAMES[r]} role="img" aria-label={`${CARD_NAMES[r]}: ${n}`} style={{ ['--tint' as string]: CARD_TINT[r] }}>
+    <div className={`stack tip ${n === 0 ? 'empty' : ''}${costState}`} data-anchor={`hand-${r}`} data-tip={tr.copy(CARD_NAMES[r])} role="img" aria-label={`${tr.copy(CARD_NAMES[r])}: ${n}`} style={{ ['--tint' as string]: CARD_TINT[r] }}>
       {content}
     </div>
   );
@@ -998,38 +1018,39 @@ const TokenStack = memo(function TokenStack({ t }: { t: TokenHolding }) {
 const REPLAY_SPEEDS = [1, 2, 4, 8, 16];
 
 function ReplayPanel() {
+  const tr = useT();
   const r = useUI((s) => s.replay)!;
   const turn = useUI((s) => s.view?.turn ?? 0);
   const c = session.replayControls;
   const over = r.index >= r.total;
   return (
-    <div className="actions replay-panel parchment" role="group" aria-label="Replay">
+    <div className="actions replay-panel parchment" role="group" aria-label={tr("Replay")}>
       <div className="replay-head">
-        <span className="replay-title">Replay</span>
+        <span className="replay-title">{tr("Replay")}</span>
         {r.fair !== undefined && (
           <span className={`fair-badge${r.fair ? '' : ' unchecked'}`} title={r.fair ? 'The dice key revealed at the end matches the one promised at the start, and every roll replays from it' : 'The dice couldn’t be checked against the key'}>
             {r.fair ? 'Dice checked: fair' : 'Dice not checked'}
           </span>
         )}
         <span className="replay-turn">
-          Turn <Morph>{String(Math.max(1, turn))}</Morph>
+          {tr("Turn")} <Morph>{String(Math.max(1, turn))}</Morph>
         </span>
       </div>
-      <div className="replay-track" role="progressbar" aria-label="Moves played" aria-valuemin={0} aria-valuemax={r.total} aria-valuenow={r.index}>
+      <div className="replay-track" role="progressbar" aria-label={tr("Moves played")} aria-valuemin={0} aria-valuemax={r.total} aria-valuenow={r.index}>
         <div style={{ transform: `scaleX(${r.total ? r.index / r.total : 0})` }} />
       </div>
       {/* Play and pause lead (the one wooden button); the rest are quieter. */}
       <div className="row replay-buttons">
         <button className="btn small" onClick={() => (sfx.play('click', { volume: 0.65 }), c.toggle())} disabled={over}>
           {r.paused ? <PlayGlyph size={16} /> : <LineIcon name="pause" size={16} />}
-          <Morph>{r.paused ? 'Play' : 'Pause'}</Morph>
+          <Morph>{r.paused ? tr.format('resumeReplayButton', {}) : tr("Pause")}</Morph>
         </button>
         <button className="btn ghost small" onClick={() => (sfx.play('click', { volume: 0.65 }), c.nextTurn())} disabled={over || r.ff}>
           <LineIcon name="next" size={16} />
-          Next turn
+          {tr("Next turn")}
         </button>
       </div>
-      <div className="seg" role="group" aria-label="Replay speed">
+      <div className="seg" role="group" aria-label={tr("Replay speed")}>
         {REPLAY_SPEEDS.map((x) => (
           <button key={x} className={r.speed === x ? 'on' : ''} aria-pressed={r.speed === x} onClick={() => (r.speed !== x && sfx.play('click', { volume: 0.6 }), c.speed(x))}>
             {x}×
@@ -1039,11 +1060,11 @@ function ReplayPanel() {
       <div className="row">
         <button className="btn ghost small" onClick={() => (sfx.play('click', { volume: 0.65 }), c.restart())}>
           <LineIcon name="refresh" size={16} />
-          Restart
+          {tr("Restart")}
         </button>
         <button className="btn ghost small" onClick={() => (sfx.play('click', { volume: 0.65 }), void session.quitToTitle())}>
           <LineIcon name="exit" size={16} />
-          Exit replay
+          {tr("Exit replay")}
         </button>
       </div>
     </div>
@@ -1093,8 +1114,9 @@ export function useReasons() {
  * keyboard reaches it and hears why; pressing it then shows the reason instead of doing nothing.
  */
 export function ReasonButton({ reason, onClick, className, children, title, ...rest }: { reason: string | null; onClick: () => void; className: string; children: React.ReactNode; title?: string } & Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, 'onClick' | 'className' | 'title' | 'disabled'>) {
+  const tr = useT();
   const id = useId();
-  const tip = reason ?? title;
+  const tip = reason ? localizeReason(reason, tr.language) : title;
   return (
     <>
       <button {...rest} type="button" className={tip ? `${className} tip` : className} data-tip={tip} aria-disabled={reason ? true : undefined} aria-describedby={reason ? id : undefined} onClick={() => (reason ? explain(reason) : onClick())}>
@@ -1102,7 +1124,7 @@ export function ReasonButton({ reason, onClick, className, children, title, ...r
       </button>
       {reason && (
         <span id={id} className="sr-only">
-          {reason}
+          {localizeReason(reason, tr.language)}
         </span>
       )}
     </>
@@ -1110,6 +1132,7 @@ export function ReasonButton({ reason, onClick, className, children, title, ...r
 }
 
 function Actions() {
+  const tr = useT();
   const view = useUI((s) => s.view);
   const me = useUI((s) => s.me);
   const busy = useUI((s) => s.busy);
@@ -1138,33 +1161,33 @@ function Actions() {
   return (
     <div className="actions parchment">
       {view.currentPlayer === me && view.phase === 'roll' ? (
-        <ReasonButton className="btn gold roll-btn" reason={why.roll} onClick={rollDice} title={rollKey ? `Roll the dice (${rollKey})` : 'Roll the dice'}>
-          <Icon name="dice" size={26} /> Roll the dice {rollKey && <kbd>{rollKey}</kbd>}
+        <ReasonButton className="btn gold roll-btn" reason={why.roll} onClick={rollDice} title={rollKey ? `${tr('Roll the dice')} (${rollKey})` : tr("Roll the dice")}>
+          <Icon name="dice" size={26} /> {tr("Roll the dice")} {rollKey && <kbd>{rollKey}</kbd>}
         </ReasonButton>
       ) : null}
       <div {...buildsRow(3 + (cardForSale(view) ? 1 : 0) + extras.length)}>
-        <BuildButton label="Road" hotkey={hk('road')} cost={COSTS.road} reason={free ? FREE_ROADS : why.road} on={interaction.kind === 'road'} onClick={() => toggleBuild('road')} icon={<Icon name="road" size={34} />} />
-        <BuildButton label="House" hotkey={hk('house')} cost={COSTS.settlement} reason={why.settlement} on={interaction.kind === 'settlement'} onClick={() => toggleBuild('settlement')} icon={<Icon name="settlement" size={34} />} />
-        <BuildButton label="Town" hotkey={hk('town')} cost={COSTS.city} reason={why.city} on={interaction.kind === 'city'} onClick={() => toggleBuild('city')} icon={<Icon name="city" size={34} />} />
+        <BuildButton label={tr("Road")} hotkey={hk('road')} cost={COSTS.road} reason={free ? FREE_ROADS : why.road} on={interaction.kind === 'road'} onClick={() => toggleBuild('road')} icon={<Icon name="road" size={34} />} />
+        <BuildButton label={tr("House")} hotkey={hk('house')} cost={COSTS.settlement} reason={why.settlement} on={interaction.kind === 'settlement'} onClick={() => toggleBuild('settlement')} icon={<Icon name="settlement" size={34} />} />
+        <BuildButton label={tr("Town")} hotkey={hk('town')} cost={COSTS.city} reason={why.city} on={interaction.kind === 'city'} onClick={() => toggleBuild('city')} icon={<Icon name="city" size={34} />} />
         {/* (A game without development cards, the guilds' for one, has nothing to buy here; Invasion alone sells its muster cards.) */}
-        {cardForSale(view) && <BuildButton label={cardForSale(view) === 'muster' ? 'Muster card' : 'Dev card'} hotkey={hk('card')} cost={COSTS.devCard} reason={why.dev} on={false} onClick={buyDevCard} icon={<Icon name="devcard" size={34} />} />}
+        {cardForSale(view) && <BuildButton label={cardForSale(view) === 'muster' ? 'Muster card' : tr("Dev card")} hotkey={hk('card')} cost={COSTS.devCard} reason={why.dev} on={false} onClick={buyDevCard} icon={<Icon name="devcard" size={34} />} />}
         {extras.map((b) => (
           <ExtraBuildButton key={b.key} b={b} on={picking === b.label} />
         ))}
       </div>
       {!glass && (
         <div className="row">
-          <ReasonButton className="btn ghost small" reason={why.trade} onClick={() => openModal('trade')} title={tradeKey ? `Offer a trade to other players (${tradeKey})` : 'Offer a trade to other players'}>
-            <Icon name="trade" size={20} /> Offer trade
+          <ReasonButton className="btn ghost small" reason={why.trade} onClick={() => openModal('trade')} title={tradeKey ? `${tr('Offer a trade to other players')} (${tradeKey})` : tr("Offer a trade to other players")}>
+            <Icon name="trade" size={20} /> {tr("Offer trade")}
           </ReasonButton>
-          <ReasonButton className="btn ghost small" reason={why.bank} onClick={() => openModal('bank')} title={supplyKey ? `Trade with the supply or your harbours (${supplyKey})` : 'Trade with the supply or your harbours'}>
-            <Icon name="harbour" size={20} /> Supply trade
+          <ReasonButton className="btn ghost small" reason={why.bank} onClick={() => openModal('bank')} title={supplyKey ? `${tr('Trade with the supply or your harbours')} (${supplyKey})` : tr("Trade with the supply or your harbours")}>
+            <Icon name="harbour" size={20} /> {tr("Supply trade")}
           </ReasonButton>
         </div>
       )}
       <div className={`end-row${info.undo ? ' with-undo' : ''}${glass ? ' with-trade' : ''}`}>
         {info.undo && (
-          <button className="btn ghost undo-btn tip" onClick={undoLast} data-tip="Undo: take back your last move (Ctrl+Z)" aria-label="Undo">
+          <button className="btn ghost undo-btn tip" onClick={undoLast} data-tip={tr("Undo: take back your last move (Ctrl+Z)")} aria-label={tr("Undo")}>
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
               <path d="M9 14 4 9l5-5" />
               <path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11" />
@@ -1183,17 +1206,17 @@ function Actions() {
                 : `Trade with players${tradeKey ? ` (${tradeKey})` : ''} or the supply${supplyKey ? ` (${supplyKey})` : ''}`
             }
           >
-            <Icon name={pairedMine ? 'harbour' : 'trade'} size={20} /> {pairedMine ? 'Supply' : 'Trade'}
+            <Icon name={pairedMine ? 'harbour' : 'trade'} size={20} /> {pairedMine ? tr("Supply") : tr("Trade")}
           </ReasonButton>
         )}
         <ReasonButton
           className="btn end-btn"
           reason={why.end}
           onClick={() => endTurn()}
-          title={endKey ? `${pairedMine ? 'Finish your paired build' : 'End your turn'} (${endKey})` : pairedMine ? 'Finish your paired build' : 'End your turn'}
-          aria-label={confirmEnd ? (pairedMine ? 'Press again to finish' : 'Press again to end turn') : pairedMine ? 'Done building' : 'End turn'}
+          title={endKey ? `${pairedMine ? 'Finish your paired build' : tr("End your turn")} (${endKey})` : pairedMine ? 'Finish your paired build' : tr("End your turn")}
+          aria-label={confirmEnd ? (pairedMine ? tr("Press again to finish") : tr("Press again to end turn")) : pairedMine ? tr("Done building") : tr("End turn")}
         >
-          <Morph>{confirmEnd ? (pairedMine ? 'Press again to finish' : 'Press again to end turn') : pairedMine ? 'Done' : 'End turn'}</Morph>
+          <Morph>{confirmEnd ? (pairedMine ? tr("Press again to finish") : tr("Press again to end turn")) : pairedMine ? tr("Done") : tr("End turn")}</Morph>
           <LineIcon name="arrowRight" size={18} />
         </ReasonButton>
       </div>
@@ -1227,12 +1250,13 @@ const FREE_ROADS = 'Place your free roads first';
  * `note` is the reason in a few words under it, where there's room (the phone's Build sheet).
  */
 export function BuildButton({ label, hotkey, cost, reason, on, onClick, icon, note }: { label: string; hotkey: string; cost: CardCounts; reason: string | null; on: boolean; onClick: () => void; icon: React.ReactNode; note?: string | null }) {
+  const tr = useT();
   const me = useUI((s) => s.me);
   const hand = useHand(me);
   const myTurn = useUI((s) => !!s.view && s.view.currentPlayer === s.me && s.view.phase === 'main');
   const blocked = on && reason !== FREE_ROADS ? null : reason;
   const keyHint = hotkey ? ` (${hotkey})` : '';
-  const title = blocked ? `${label}: ${blocked}` : `${label}${keyHint}${on ? ' — click again or press Esc to cancel' : ''}`;
+  const title = blocked ? `${label}: ${localizeReason(blocked, tr.language)}` : `${label}${keyHint}${on ? ' — ' + tr('Click again or press Esc to cancel') : ''}`;
   const hoverOn = () => useUI.getState().set({ hoveredCost: cost });
   const hoverOff = () => {
     if (useUI.getState().hoveredCost === cost) useUI.getState().set({ hoveredCost: null });
@@ -1259,7 +1283,7 @@ export function BuildButton({ label, hotkey, cost, reason, on, onClick, icon, no
       <span className="cost">
         {CARDS.flatMap((r) =>
           Array.from({ length: cost[r] }, (_, i) => (
-            <img key={`${r}${i}`} className={myTurn && hand[r] < i + 1 ? 'short' : undefined} src={asset(CARD_ICON[r])} alt={CARD_NAMES[r]} />
+            <img key={`${r}${i}`} className={myTurn && hand[r] < i + 1 ? 'short' : undefined} src={asset(CARD_ICON[r])} alt={tr.copy(CARD_NAMES[r])} />
           )),
         )}
       </span>
@@ -1278,6 +1302,7 @@ export function BuildButton({ label, hotkey, cost, reason, on, onClick, icon, no
  * the way to carry on: paused, nothing moves, and a game that seems to have stopped needs a reason.
  */
 export function PausedPill() {
+  const tr = useT();
   const paused = useUI((s) => s.paused);
   const binds = useUI((s) => s.settings.keys);
   const pauseKey = bindHint('pause', binds);
@@ -1286,10 +1311,10 @@ export function PausedPill() {
     <AnimatePresence>
       {paused && (
         <motion.div key="paused" className="paused-pill parchment" role="status" initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0, transition: SPRING_UI }} exit={{ opacity: 0, y: -8, transition: EXIT }}>
-          <span>Paused</span>
+          <span>{tr("Paused")}</span>
           <button type="button" className="btn gold small" onClick={() => (sfx.play('click'), session.setPaused(false))}>
             <PlayGlyph size={16} />
-            Carry on{!touch && pauseKey && <kbd>{pauseKey}</kbd>}
+            {tr("Carry on")}{!touch && pauseKey && <kbd>{pauseKey}</kbd>}
           </button>
         </motion.div>
       )}

@@ -1,3 +1,4 @@
+import { useT } from '../i18n';
 import { memo, useEffect, useMemo, useRef } from 'react';
 import { motion } from 'motion/react';
 import { useUI } from '../game/store';
@@ -465,6 +466,7 @@ const DraftTiles = memo(function DraftTiles({ shown }: { shown: number }) {
 
 /** Progress as a sea route: the ship sails it left to right, inking the way behind it. */
 function Route({ progress }: { progress: number }) {
+  const tr = useT();
   // Only ever forward, whatever a step reports.
   const furthest = useRef(0);
   furthest.current = Math.max(furthest.current, Math.min(1, Math.max(0, progress)));
@@ -499,7 +501,7 @@ function Route({ progress }: { progress: number }) {
     };
   }, [p]);
   return (
-    <div className="bp-route" role="progressbar" aria-label="Loading" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(p * 100)}>
+    <div className="bp-route" role="progressbar" aria-label={tr("Loading")} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(p * 100)}>
       <div className="bp-route-line" />
       <div className="bp-route-done" ref={done} />
       <div className="bp-route-head" ref={head}>
@@ -518,6 +520,7 @@ function Route({ progress }: { progress: number }) {
 }
 
 export function Loader() {
+  const tr = useT();
   const { label, progress, error, lost } = useUI((s) => s.loading);
   return (
     <motion.div className="loader bp" exit={{ opacity: 0, scale: 1.5, transition: { duration: 0.8, ease: [0.55, 0, 0.75, 0.2] } }}>
@@ -533,10 +536,10 @@ export function Loader() {
         <DraftIsland progress={error ? 0 : progress} />
         {error ? (
           <div className="loader-error parchment" role="alert">
-            <p>{lost ? 'The 3D view stopped.' : 'The 3D view couldn’t start.'}</p>
-            <p className="detail">{error}</p>
+            <p>{lost ? tr("The 3D view stopped.") : tr("The 3D view couldn’t start.")}</p>
+            <p className="detail">{tr.copy(error)}</p>
             <button className="btn gold" onClick={() => location.reload()}>
-              {lost ? 'Reload' : 'Try again'}
+              {lost ? tr("Reload") : tr("Try again")}
             </button>
           </div>
         ) : (
@@ -545,7 +548,7 @@ export function Loader() {
             {/* (A CSS fade, keyed on the label: it runs on the compositor, so it finishes while the
                 page is busy compiling shaders, where a letter-by-letter morph froze half-drawn.) */}
             <div className="loader-label" aria-live="polite">
-              <span key={label}>{label}</span>
+              <span key={label}>{tr.copy(label)}</span>
             </div>
           </div>
         )}

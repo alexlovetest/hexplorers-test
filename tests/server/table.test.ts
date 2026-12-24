@@ -197,6 +197,7 @@ describe('the table', () => {
     await t.world.send(t.code, watcher, { t: 'rematch' });
     const msgs = watcher.take();
     expect(msgs.some((m) => m.t === 'error' && m.code === 'seat')).toBe(true);
-    expect(t.clients[0].read() || t.clients[0].room?.rematch).toBeFalsy();
+    t.clients[0].read();
+    expect(t.clients[0].room?.rematch).toBeFalsy();
   });
 });

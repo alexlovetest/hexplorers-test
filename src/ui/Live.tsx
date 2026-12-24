@@ -6,20 +6,22 @@
 // the whole visit, as a region that appears together with its text is often not read at all.
 
 import { useEffect, useRef, useState } from 'react';
+import { useT } from '../i18n';
 import { useUI } from '../game/store';
 import { session } from '../app/session';
 import { plainLog } from './Hud';
-import { placingText } from './why';
+import { localizeReason, placingText } from './why';
 import { describeCards } from './advice';
 import { decisionNews } from './modules/news';
 
 const QUALITY: Record<string, string> = { low: 'Low', medium: 'Medium', high: 'High', ultra: 'Ultra' };
 
 /** A turn marker ("— Your turn —") without the dashes, which a screen reader reads out. */
-const spoken = (text: string) => plainLog(text).replace(/^[—–-]\s*|\s*[—–-]$/g, '');
+const spoken = (text: string, language: 'en' | 'es') => plainLog(text, language).replace(/^[—–-]\s*|\s*[—–-]$/g, '');
 
 /** New log lines since the last announcement, read as one (a move often logs two or three at once). */
 function useLogNews() {
+  const tr = useT();
   const log = useUI((s) => s.log);
   const [text, setText] = useState('');
   const seen = useRef(Number.MAX_SAFE_INTEGER);
@@ -35,9 +37,9 @@ function useLogNews() {
     // Alternate a trailing zero-width space so identical consecutive events still announce.
     if (fresh.length) {
       flip.current = !flip.current;
-      setText(fresh.map((l) => spoken(l.text)).join('. ') + (flip.current ? '\u200b' : ''));
+      setText(fresh.map((l) => spoken(tr.text(l.message ?? l.text), tr.language)).join('. ') + (flip.current ? '\u200b' : ''));
     }
-  }, [log]);
+  }, [log, tr]);
   return text;
 }
 
@@ -93,12 +95,14 @@ function useModuleNews() {
 
 /** What to do while choosing where to build (the compact HUD shows the same in its dock). */
 function usePlacingNews() {
+  const tr = useT();
   const kind = useUI((s) => s.interaction.kind);
   const free = useUI((s) => s.interaction.kind === 'road' && !!s.interaction.free);
-  return kind === 'road' || kind === 'settlement' || kind === 'city' ? placingText(kind, free) : '';
+  return kind === 'road' || kind === 'settlement' || kind === 'city' ? placingText(kind, free, tr.language) : '';
 }
 
 export function LiveRegions() {
+  const tr = useT();
   const hint = useUI((s) => s.hint);
   const decisionHint = useUI((s) => s.view ? decisionNews(s.view, s.me)?.text : undefined);
   const announce = useUI((s) => s.announce);
@@ -114,13 +118,13 @@ export function LiveRegions() {
   return (
     <div className="live-regions">
       <div role="status" className="sr-only">
-        {hint === decisionHint ? '' : hint}
+        {hint === decisionHint ? '' : tr.text(hint)}
       </div>
       <div aria-live="polite" className="sr-only">
         {modules}
       </div>
       <div role="status" className="sr-only">
-        {placing}
+        {tr.copy(placing)}
       </div>
       <div aria-live="polite" className="sr-only">
         {announce}
@@ -141,7 +145,7 @@ export function LiveRegions() {
         {quality}
       </div>
       <div role="alert" className="sr-only">
-        {error ?? ''}
+        {error ? localizeReason(error, tr.language) : ''}
       </div>
     </div>
   );

@@ -47,9 +47,12 @@ npm install
 npm run dev
 ```
 
-**Play it.** `npm run dev` serves the game at http://localhost:5173, with online play's API and room sockets
-running in the same process (a room is one online game). Open it, choose Singleplayer and Set sail. Multiplayer hosts a room you can join from a
-second browser window.
+**Play it.** `npm run dev` serves the game on loopback at http://localhost:5173. Open it, choose
+Singleplayer and Set sail. To host a room and join it from a second browser window on the same
+machine, start Vite with `HEXP_DEV_ONLINE=1 npm run dev`. See [docs/online/README.md](docs/online/README.md).
+
+For a loopback-only preview of the built singleplayer client through VS Code Remote - SSH, see
+[docs/local-solo.md](docs/local-solo.md).
 
 **Run the tests.**
 
@@ -181,14 +184,13 @@ and replays never depend on the library. See [docs/map-editor.md](docs/map-edito
 
 ## Deploying
 
-The site is a Cloudflare Worker (`wrangler.toml`): the static build, the API and the rooms, each a Durable Object
-(a small stateful server with its own storage), with accounts and other services in D1 (Cloudflare's SQLite
-database). `wrangler.toml` names this project's routes and D1 database: a fork creates its own database
-(`npx wrangler d1 create exploratory`) and replaces the `database_id` and the `[[routes]]` before deploying. Setup
-and secrets are in [server/cloudflare/README.md](server/cloudflare/README.md).
+The site uses a Cloudflare Worker for the static build and API, one Durable Object per room, and D1
+for account services. Copy the `wrangler.toml` template to `wrangler.local.toml` and configure the
+account, bindings and domains for the intended environment. Verify the destinations and back up
+existing data before deployment. See [server/cloudflare/README.md](server/cloudflare/README.md).
 
 ```bash
-npm run build && npx tsc --noEmit -p tsconfig.server.json && npx wrangler@4 deploy
+npm run build && npx tsc --noEmit -p tsconfig.server.json && npx wrangler@4 deploy --config wrangler.local.toml
 ```
 
 A deploy restarts every live room, which comes back from storage. Each room keeps the rules version it was created

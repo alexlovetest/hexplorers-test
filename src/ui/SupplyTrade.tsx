@@ -1,3 +1,4 @@
+import { useT } from '../i18n';
 // The trade dialog's Supply tab: what you pay with, what the supply gives, built by tapping, as the
 // Players tab is (ui/TradeParts.tsx). Cards pay at your best rate (a harbour's 2:1 or 3:1, the
 // supply's 4:1); oil burns for two of a resource; coins buy a resource (two coins) or are earned
@@ -31,6 +32,7 @@ type Pay = Card | 'coin' | 'fish';
 type Take = Card | 'coin';
 
 export function SupplyTrade() {
+  const tr = useT();
   const view = useDialogView();
   const me = useUI((s) => s.me);
   const hand = useHand(me);
@@ -169,7 +171,7 @@ export function SupplyTrade() {
   // (With nothing you could pay, the line under the tabs says what it would take.)
   const payable = kinds.some((r) => payCap(r) > 0) || buys.length > 0 || takes.length > 0;
   const nm = (k: HoldingId) => holdingName(k).toLowerCase();
-  const full = (on: boolean) => (on && t >= cap ? 'That’s as many as this deal can make' : null);
+  const full = (on: boolean) => (on && t >= cap ? tr("That’s as many as this deal can make") : null);
   const takenNames = taken.map((k) => ({ id: k, icon: holdingIcon(k), name: holdingName(k), n: brought(k, gets[k] ?? 0) }));
   const coinTk = tokens.find((tk) => tk.id === 'coin');
   const fishTk = tokens.find((tk) => tk.id === 'fish');
@@ -196,14 +198,14 @@ export function SupplyTrade() {
   const takeTile = (k: Take): TileSpec => {
     const n = gets[k] ?? 0;
     const why = (() => {
-      if (k !== 'coin' && takeCap(k) - n < 1) return n ? 'That’s all the supply has' : 'None left in the supply';
+      if (k !== 'coin' && takeCap(k) - n < 1) return n ? tr("That’s all the supply has") : tr("None left in the supply");
       if (give && !pairCap(give, k)) return give === k ? `You're paying with ${nm(k)}` : k === 'coin' ? 'Coins come from selling cards' : `${holdingName(give)} buy${give === 'oil' ? 's' : ''} resources only`;
       // (A mix: the payment is used up whichever kind is tapped next.)
       return full(mixes(give) && get !== 'coin' && k !== 'coin' ? t > 0 : n > 0);
     })();
     return k === 'coin'
       ? { id: k, icon: holdingIcon(k), name: 'Coins', sub: `have ${coinTk?.n ?? 0}`, badge: 'sell', picked: brought(k, n), off: why }
-      : { id: k, icon: holdingIcon(k), name: holdingName(k), sub: counted ? `${bank[k]} left` : 'from the supply', picked: brought(k, n), off: why };
+      : { id: k, icon: holdingIcon(k), name: holdingName(k), sub: counted ? tr.format('supplyLeft', { count: bank[k] }) : tr('from the supply'), picked: brought(k, n), off: why };
   };
   const takeTiles: TileSpec[] = [...kinds.filter((r) => r !== 'oil').map(takeTile), ...(coins ? [takeTile('coin')] : [])];
 
@@ -213,29 +215,29 @@ export function SupplyTrade() {
         <>
           {!payable && <p className="sub">{supplyNeeds(kinds.filter((r) => r !== 'oil'), ratios)}</p>}
           <Deal
-            giveLabel="You give"
-            getLabel="You get"
+            giveLabel={tr('You give')}
+            getLabel={tr('You get')}
             give={give ? [{ id: give, icon: holdingIcon(give), name: holdingName(give), n: paid(give, Math.max(t, 1)) }] : []}
             get={takenNames}
             onTakeGive={dropGive}
             onTakeGet={dropGet}
-            giveEmpty={isTouch() ? 'Tap to choose' : 'Choose…'}
-            getEmpty={isTouch() ? 'Tap to choose' : 'Choose…'}
+            giveEmpty={isTouch() ? tr("Tap to choose") : tr("Choose…")}
+            getEmpty={isTouch() ? tr("Tap to choose") : tr("Choose…")}
             active={side}
             onPick={(s) => (s !== side && sfx.play('click', { volume: 0.62 }), setSide(s))}
           />
           {side === 'give' ? (
-            <Palette label="Choose what you give" tone="give" tiles={payTiles} onTap={(k) => (pickGive(k as Pay), !get && setSide('get'))} onAltTap={(k) => give === k && dropGive()} />
+            <Palette label={tr("Choose what you give")} tone="give" tiles={payTiles} onTap={(k) => (pickGive(k as Pay), !get && setSide('get'))} onAltTap={(k) => give === k && dropGive()} />
           ) : (
-            <Palette label="Choose what you get" tone="get" tiles={takeTiles} onTap={(k) => pickGet(k as Take)} onAltTap={(k) => dropGet(k)} />
+            <Palette label={tr("Choose what you get")} tone="get" tiles={takeTiles} onTap={(k) => pickGet(k as Take)} onAltTap={(k) => dropGet(k)} />
           )}
         </>
       ) : (
         <>
-          <p className="sub">{payable ? 'Tap what you pay with, then what you take (cards paid at a rate can take several kinds). Each tile shows your best rate.' : supplyNeeds(kinds.filter((r) => r !== 'oil'), ratios)}</p>
+          <p className="sub">{payable ? tr("Tap what you pay with, then what you take (cards paid at a rate can take several kinds). Each tile shows your best rate.") : supplyNeeds(kinds.filter((r) => r !== 'oil'), ratios)}</p>
           <Deal
-            giveLabel="You pay"
-            getLabel="You take"
+            giveLabel={tr('You pay')}
+            getLabel={tr('You take')}
             give={give ? [{ id: give, icon: holdingIcon(give), name: holdingName(give), n: paid(give, Math.max(t, 1)) }] : []}
             get={takenNames}
             onTakeGive={dropGive}
@@ -243,8 +245,8 @@ export function SupplyTrade() {
             giveEmpty="Tap what you pay with"
             getEmpty="Tap what you take"
           />
-          <Palette label="Pay with · tap to add" tone="give" tiles={payTiles} onTap={(k) => pickGive(k as Pay)} onAltTap={(k) => give === k && dropGive()} />
-          <Palette label="Take from the supply" tone="get" tiles={takeTiles} onTap={(k) => pickGet(k as Take)} onAltTap={(k) => dropGet(k)} />
+          <Palette label={tr("Pay with · tap to add")} tone="give" tiles={payTiles} onTap={(k) => pickGive(k as Pay)} onAltTap={(k) => give === k && dropGive()} />
+          <Palette label={tr("Take from the supply")} tone="get" tiles={takeTiles} onTap={(k) => pickGet(k as Take)} onAltTap={(k) => dropGet(k)} />
         </>
       )}
       <div className="footer">
@@ -253,11 +255,11 @@ export function SupplyTrade() {
         </button>
         <span className="footer-gap" aria-hidden />
         <button className="btn ghost" onClick={close}>
-          Done
+          {tr("Done")}
         </button>
         <button className="btn gold" disabled={!deals.length} onClick={trade}>
           <LineIcon name="swap" size={18} />
-          Trade
+          {tr("Trade")}
         </button>
       </div>
     </>

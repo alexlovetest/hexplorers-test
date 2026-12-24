@@ -1,3 +1,4 @@
+import { useT } from '../i18n';
 // The progress of a game being set up ("Setting sail"), as the title's card, the set-up page's
 // button and the editor's Test play show it: a fill and a percentage, eased a frame at a time
 // towards what session.start reports and never back. (As the loading screen's route: a CSS
@@ -56,10 +57,11 @@ export function SailFill({ wash = false }: { wash?: boolean }) {
 
 /** "Setting sail… 42%", the percentage following the fill. */
 export function SailLabel() {
+  const tr = useT();
   const { pct } = useSailing();
   return (
     <>
-      Setting sail… <span ref={pct} className="sail-pct">0%</span>
+      {tr("Setting sail…")} <span ref={pct} className="sail-pct">0%</span>
     </>
   );
 }

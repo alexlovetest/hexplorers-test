@@ -1,6 +1,6 @@
 // Online play on a local machine: the API, the rooms and their sockets, over node:sqlite files under
-// .data/ (rooms/CODE.sqlite, service.sqlite, blobs/), with the secrets made on first run. Mounted
-// into Vite's dev server by server/node/vite.ts (`npm run dev`), or served alone with the built
+// a private data directory, with the secrets made on first run. Optionally mounted
+// into Vite's dev server by server/node/vite.ts, or served alone with the built
 // game by server/node/main.ts (`npm run server`).
 
 import { generateKeyPairSync, randomBytes } from 'node:crypto';
@@ -55,7 +55,7 @@ interface Secrets {
   VAPID_PRIVATE_KEY: string;
 }
 
-/** The server's secrets: made on first run into .data/secrets.json (readable by this user only). */
+/** The server's secrets: made on first run in the data directory (readable by this user only). */
 function secrets(dataDir: string): Secrets {
   const file = join(dataDir, 'secrets.json');
   if (existsSync(file)) return JSON.parse(readFileSync(file, 'utf8')) as Secrets;
@@ -104,11 +104,11 @@ async function toRequest(req: IncomingMessage): Promise<Request | null> {
 
 export async function createOnline(o: { root: string; publicUrl?: string; build?: string; dataDir?: string }): Promise<OnlineApp> {
   const dataDir = o.dataDir ?? join(o.root, '.data');
-  mkdirSync(dataDir, { recursive: true });
+  mkdirSync(dataDir, { recursive: true, mode: 0o700 });
   const sec = secrets(dataDir);
   const e = process.env;
   const env: ServerEnv = {
-    PUBLIC_URL: e.PUBLIC_URL ?? o.publicUrl ?? 'http://localhost:5173',
+    PUBLIC_URL: o.publicUrl ?? e.PUBLIC_URL ?? 'http://localhost:5173',
     ALLOWED_ORIGINS: e.ALLOWED_ORIGINS,
     TOKEN_SECRET: e.TOKEN_SECRET ?? sec.TOKEN_SECRET,
     BUILD: o.build ?? BUILD,
@@ -123,7 +123,12 @@ export async function createOnline(o: { root: string; publicUrl?: string; build?
     DISCORD_CLIENT_SECRET: e.DISCORD_CLIENT_SECRET,
   };
   const db = new NodeServiceDb(join(dataDir, 'service.sqlite'));
-  await migrate(db);
+  try {
+    await migrate(db);
+  } catch (error) {
+    db.close();
+    throw error;
+  }
   const blobs = new FolderBlobs(join(dataDir, 'blobs'));
   let services: Services | null = null;
   const host = new RoomHost(join(dataDir, 'rooms'), env, () => services!);

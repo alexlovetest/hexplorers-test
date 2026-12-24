@@ -17,3 +17,4 @@ shots/
 
 # wrangler dev's local state
 .wrangler/
+wrangler.local*.toml

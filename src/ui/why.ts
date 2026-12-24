@@ -1,3 +1,4 @@
+import { formatMessage, message, translateCopy, type Language } from '../i18n';
 // Why a control can't be used right now, in words. A greyed-out button only said so in its
 // tooltip, which keyboard and touch never see: these reasons go in the button's description,
 // and pressing it anyway shows (and reads out) the reason in the error bar.
@@ -171,10 +172,25 @@ export function missReason(kind: string): string | null {
 }
 
 /** What to do while choosing where to build. */
-export function placingText(kind: 'road' | 'settlement' | 'city', free = false) {
+export function placingText(kind: 'road' | 'settlement' | 'city', free = false, language: Language = 'en') {
   const touch = isTouch();
-  const pick = touch ? 'Tap' : 'Choose';
-  if (kind === 'road' && free) return `Place your free roads: ${pick.toLowerCase()} a glowing edge`;
-  const what = kind === 'road' ? `${pick} a glowing edge for your road` : kind === 'settlement' ? `${pick} a glowing corner for your house` : `${pick} one of your houses to make it a town`;
-  return touch ? what : `${what} (or the arrow keys, then Enter). Esc or right-click cancels`;
+  const verb = translateCopy(language, touch ? 'Tap' : 'Choose');
+  if (kind === 'road' && free) return formatMessage(language, message('placingFreeRoads', { verb: verb.toLowerCase() }));
+  const key = kind === 'road' ? 'placeRoad' : kind === 'settlement' ? 'placeSettlement' : 'placeTown';
+  const instruction = formatMessage(language, message(key, { verb }));
+  return touch ? instruction : formatMessage(language, message('placingKeyboard', { instruction }));
+}
+
+/** Translate the existing English UI reason without changing the action it describes. */
+export function localizeReason(reason: string, language: Language): string {
+  if (language === 'en') return reason;
+  const lack = /^(?:You need (.+) more|need (.+))$/.exec(reason);
+  if (lack) {
+    const resources = (lack[1] ?? lack[2])
+      .replace(/\band\b/g, 'y')
+      .replace(/\b(brick|wood|wool|wheat|ore)\b/g, (word) => translateCopy(language, word[0].toUpperCase() + word.slice(1)).toLowerCase());
+    return formatMessage(language, message('needResources', { resources }));
+  }
+  const turn = /^It's (.+)'s turn$/.exec(reason);
+  return turn ? formatMessage(language, message('playerOnTurn', { player: turn[1] })) : translateCopy(language, reason);
 }

@@ -1,3 +1,4 @@
+import { message, useT, type Message } from '../i18n';
 // Settings, Controls: what each mouse button's drag does, and the keys, each one changed by
 // pressing it (game/bindings.ts). The same choices hold on the 3D island and the 2D map.
 
@@ -19,9 +20,10 @@ const GROUPS: ['turn' | 'view', string][] = [
 ];
 
 export function ControlsSettings({ settings, upd }: { settings: Settings; upd: (p: Partial<Settings>) => void }) {
+  const tr = useT();
   // The action waiting for its new key, and what was said about the last key pressed.
   const [listening, setListening] = useState<BindAction | null>(null);
-  const [note, setNote] = useState<string | null>(null);
+  const [note, setNote] = useState<Message | null>(null);
 
   useEffect(() => {
     if (!listening) return;
@@ -36,12 +38,12 @@ export function ControlsSettings({ settings, upd }: { settings: Settings; upd: (
         return setListening(null);
       }
       if (FIXED_KEYS.has(e.code) || !e.code) {
-        setNote(`${keyLabel(e.code) || e.key} keeps its own job: choose another key`);
+        setNote(message('setKeyReserved', { key: keyLabel(e.code) || e.key }));
         return;
       }
       const before = BIND_ACTIONS.find((b) => b.id !== listening && keysOf(b.id, settings.keys).includes(e.code));
       upd({ keys: bind(settings.keys, listening, e.code) });
-      setNote(before ? `${keyLabel(e.code)} no longer does “${before.label.toLowerCase()}”` : null);
+      setNote(before ? message('setKeyMoved', { key: keyLabel(e.code), action: tr.copy(before.label).toLowerCase() }) : null);
       setListening(null);
     };
     window.addEventListener('keydown', k, true);
@@ -53,40 +55,40 @@ export function ControlsSettings({ settings, upd }: { settings: Settings; upd: (
 
   return (
     <>
-      <div className="field" role="group" aria-label="Dragging with the mouse">
+      <div className="field" role="group" aria-label={tr("Dragging with the mouse")}>
         <span className="field-label">
           <span className="field-name">
             <LineIcon name="mouse" size={18} />
-            Dragging with the mouse
+            {tr("Dragging with the mouse")}
           </span>
         </span>
         <div className="bind-list">
           {BUTTONS.map(([b, name]) => (
             <div className="bind-row" key={b}>
-              <span className="bind-name" id={`mouse-${b}`}>{name}</span>
+              <span className="bind-name" id={`mouse-${b}`}>{tr.copy(name)}</span>
               <div className="seg" role="group" aria-labelledby={`mouse-${b}`}>
                 {(
                   [
-                    ['pan', 'Moves the map'],
-                    ['turn', 'Turns the view'],
+                    ['pan', tr("Moves the map")],
+                    ['turn', tr("Turns the view")],
                   ] as [DragJob, string][]
                 ).map(([job, l]) => (
                   <button key={job} type="button" className={settings.mouse[b] === job ? 'on' : ''} aria-pressed={settings.mouse[b] === job} onClick={() => mouse(b, job)}>
-                    {l}
+                    {tr.copy(l)}
                   </button>
                 ))}
               </div>
             </div>
           ))}
         </div>
-        <p className="setting-note">The same on the 3D island and the 2D map, where the view doesn’t turn. The wheel zooms; a right click with no drag puts a piece back.</p>
+        <p className="setting-note">{tr("The same on the 3D island and the 2D map, where the view doesn’t turn. The wheel zooms; a right click with no drag puts a piece back.")}</p>
       </div>
       {GROUPS.map(([g, title]) => (
-        <div className="field" role="group" aria-label={title} key={g}>
+        <div className="field" role="group" aria-label={tr.copy(title)} key={g}>
           <span className="field-label">
             <span className="field-name">
               <LineIcon name="keyboard" size={18} />
-              {title}
+              {tr.copy(title)}
             </span>
           </span>
           <div className="bind-list">
@@ -95,15 +97,15 @@ export function ControlsSettings({ settings, upd }: { settings: Settings; upd: (
               const on = listening === b.id;
               return (
                 <div className="bind-row" key={b.id}>
-                  <span className="bind-name">{b.label}</span>
+                  <span className="bind-name">{tr.copy(b.label)}</span>
                   <button
                     type="button"
                     className={`bind-key${on ? ' listening' : ''}`}
-                    aria-label={on ? `${b.label}: press a key, Escape to keep it, Backspace for none` : `${b.label}: ${keys.length ? keys.map(keyLabel).join(' or ') : 'None'}. Change it`}
+                    aria-label={on ? `${tr.copy(b.label)}: press a key, Escape to keep it, Backspace for none` : `${tr.copy(b.label)}: ${keys.length ? keys.map(keyLabel).join(' or ') : tr("None")}. Change it`}
                     title={keys.length > 1 ? keys.map(keyLabel).join(' or ') : undefined}
                     onClick={() => (setNote(null), setListening(on ? null : b.id))}
                   >
-                    <Morph>{on ? 'Press a key…' : keys.length ? keyLabel(keys[0]) : 'None'}</Morph>
+                    <Morph>{on ? tr("Press a key…") : keys.length ? keyLabel(keys[0]) : tr("None")}</Morph>
                   </button>
                 </div>
               );
@@ -112,11 +114,11 @@ export function ControlsSettings({ settings, upd }: { settings: Settings; upd: (
         </div>
       ))}
       <p className="setting-note" aria-live="polite">
-        {note ?? (listening ? 'Press the new key. Escape keeps the old one, Backspace leaves it with none.' : 'Escape, the arrows, 0, 5 to 9, ? and Ctrl+Z keep their jobs.')}
+        {note ? tr.text(note) : (listening ? tr("Press the new key. Escape keeps the old one, Backspace leaves it with none.") : tr("Escape, the arrows, 0, 5 to 9, ? and Ctrl+Z keep their jobs."))}
       </p>
       <button type="button" className="btn ghost bare bind-reset" disabled={!changed} onClick={() => (setNote(null), upd({ keys: {}, mouse: { ...DEFAULT_MOUSE } }))}>
         <LineIcon name="refresh" size={18} />
-        Reset the controls
+        {tr("Reset the controls")}
       </button>
     </>
   );

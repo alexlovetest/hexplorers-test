@@ -13,20 +13,19 @@ This folder runs the same room core (`server/room`) and API (`server/http`) on C
 - `adapter.ts`: D1, R2 and the Durable Object namespace under the ports' interfaces.
 - `types.ts`: the few Workers types used (no dependency on `@cloudflare/workers-types`).
 
-It is deployed: the repository's `wrangler.toml` wires it, and that file is the one record of the
-config (its comments say why each setting is there). In short:
+The repository's `wrangler.toml` is a template. Its account and database fields require values from
+the deployment environment. In short:
 
 - the Worker's `main` is `worker.ts`, with `web_socket_compression` on and no `placement.region`
   (it strips permessage-deflate);
 - the static assets in `dist/`, with `run_worker_first` naming the paths the Worker takes (`/api`,
   `/og`, the game's links, and the site's own cards and clip, which it passes on to `src/worker`)
   and a 404 page for any missing file;
-- routes for hexplorers.xyz and the addresses that redirect to it (`REDIRECT_HOSTS`: www.hexplorers.xyz
-  and the game's former hosts), whose pages move to the same path there;
+- routes for the environment's own domains, with optional `REDIRECT_HOSTS` for its former domains;
 - `ROOMS`, the `RoomDO` class as a SQLite Durable Object (migration `v1`);
-- `DB`, the D1 database `exploratory`;
+- `DB`, the environment's D1 database;
 - no R2 bucket bound, so replays and maps go in a D1 table (`D1Blobs` in `adapter.ts`). To use R2,
-  create a bucket (`wrangler r2 bucket create exploratory-blobs`) and bind it as `BLOBS` (the
+  create an environment-specific bucket and bind it as `BLOBS` (the
   commented lines in `wrangler.toml`);
 - a cron every 5 minutes for the Web Push notes held through quiet hours (the Worker's
   `scheduled()`);
@@ -39,11 +38,12 @@ keys of whichever off-until-keyed features are wanted ([docs/online/README.md](.
 The Worker's bundle is built by wrangler, not Vite, so `__BUILD__` isn't defined there and
 `/api/config` reports the build as `dev`. The client's own chunk carries the real build id.
 
-The service tables are created on first use (`CREATE TABLE IF NOT EXISTS`, once per isolate, see
-`server/services/index.ts`'s `SERVICE_SCHEMA` and each feature's `schema`). The same batch drops the
-tables of features that were taken out (`RETIRED_SCHEMA`: the Daily Chart, Open waters, regattas,
-the shop, the Discord activity, games by post), `DROP TABLE IF EXISTS`, so it needs no step of its
-own on deploy; a D1 migration file can replace both when the schema starts to change.
+The service bootstrap creates missing tables and indexes on first use, once per isolate. Keep any
+data migration in a separate reviewed operation with a backup and a tested restore. Before deploying,
+copy the template to `wrangler.local.toml` (or use a separate `wrangler.local.<environment>.toml`)
+and compare the account ID, D1 name and ID, Worker and room namespace, optional R2 bucket, routes
+and public URL with the approved environment inventory. Stop if any target differs or ownership
+cannot be confirmed. Back up existing data and use the reviewed file explicitly with `--config`.
 
 Not checked on the live Worker (Cloudflare doesn't document them either way):
 

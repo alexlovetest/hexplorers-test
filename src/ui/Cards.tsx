@@ -1,3 +1,4 @@
+import { useT } from '../i18n';
 import type { Card, DevCardType, Resource } from '../engine';
 import { DEV_ART, DEV_NAMES, DEV_TEXT, CARD_ICON, CARD_NAMES, CARD_TINT, UI_ICON, VP_VARIANTS, asset, type UiIconName } from '../game/names';
 
@@ -22,14 +23,15 @@ export function ResourceCard({ resource }: { resource: Card }) {
  * also given in text that reads (the button's name, a tooltip or a caption).
  */
 export function DevCard({ type, variant = 0 }: { type: DevCardType; variant?: number }) {
+  const tr = useT();
   const vp = type === 'victoryPoint' ? VP_VARIANTS[Math.max(0, variant) % VP_VARIANTS.length] : null;
   return (
     <div className={`card dev ${vp ? 'vp' : ''}`} aria-hidden>
-      <CardTitle text={vp ? vp.name : DEV_NAMES[type]} />
+      <CardTitle text={vp ? tr.copy(vp.name) : tr.copy(DEV_NAMES[type])} />
       <div className="card-art">
         <img className="cover" src={asset(vp ? vp.art : DEV_ART[type as keyof typeof DEV_ART])} alt="" draggable={false} />
       </div>
-      <div className="card-foot">{vp ? '+1 Victory Point' : DEV_TEXT[type]}</div>
+      <div className="card-foot">{vp ? tr('+1 Victory Point') : tr.copy(DEV_TEXT[type])}</div>
     </div>
   );
 }
@@ -53,17 +55,19 @@ export function Icon({ name, size = 18, label }: { name: UiIconName; size?: numb
 }
 
 export function ResIcon({ r, size = 18 }: { r: Resource; size?: number }) {
-  return <img src={asset(CARD_ICON[r])} alt={CARD_NAMES[r]} width={size} height={size} style={{ objectFit: 'contain', verticalAlign: 'middle' }} draggable={false} />;
+  const tr = useT();
+  return <img src={asset(CARD_ICON[r])} alt={tr.copy(CARD_NAMES[r])} width={size} height={size} style={{ objectFit: 'contain', verticalAlign: 'middle' }} draggable={false} />;
 }
 
 export function BonusCard({ kind }: { kind: 'longestRoute' | 'largestArmy' }) {
+  const tr = useT();
   return (
     <div className="card bonus" aria-hidden>
-      <CardTitle text={kind === 'longestRoute' ? 'Longest Route' : 'Biggest Army'} />
+      <CardTitle text={kind === 'longestRoute' ? tr('Longest Route') : tr('Biggest Army')} />
       <div className="card-art">
         <img className="cover" src={asset(`art/cards/${kind}.webp`)} alt="" draggable={false} />
       </div>
-      <div className="card-foot">+2 Victory Points</div>
+      <div className="card-foot">{'+' + tr.format('victoryPoints', { count: 2 })}</div>
     </div>
   );
 }

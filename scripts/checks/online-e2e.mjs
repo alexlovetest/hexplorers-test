@@ -53,6 +53,7 @@ if (!URL) {
   // checkout's: its real folder is let through Vite's file guard too, or the fonts are refused.)
   process.env.PUBLIC_URL = URL;
   process.env.ALLOWED_ORIGINS = URL;
+  process.env.HEXP_DEV_ONLINE = '1';
   const { createServer } = await import('vite');
   vite = await createServer({ root, configFile: join(root, 'vite.config.ts'), logLevel: 'warn', server: { port: PORT, strictPort: true, fs: { allow: [root, realpathSync(join(root, 'node_modules'))] } } });
   await vite.listen();

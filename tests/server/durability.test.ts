@@ -19,7 +19,7 @@ import { FakeSocket, World, play, serverState, serverView, startTable, storedAct
 
 interface Inside {
   open: { entries: object[] };
-  table: { setups: PlayerSetup[]; options: GameOptions; rngKey: string; diceKey?: string };
+  table: { setups: PlayerSetup[]; options: GameOptions; rngKey: string };
   fullLog(): { p: PlayerId; a: Action }[];
 }
 const inside = (t: TestTable) => t.world.rooms.get(t.code)!.room as unknown as Inside;
@@ -34,7 +34,7 @@ const unstored = (t: TestTable) => {
 /** For each action of a log, from the start: whether it showed anything (a draw, a hidden card), and whether it was a roll nobody could have done otherwise. */
 function flags(t: TestTable, log: { p: PlayerId; a: Action }[]) {
   const tb = inside(t).table;
-  let s: GameState = createGame(tb.setups, tb.options, tb.diceKey ? { rngKey: tb.rngKey, diceKey: tb.diceKey } : { rngKey: tb.rngKey }).state;
+  let s: GameState = createGame(tb.setups, tb.options, { rngKey: tb.rngKey }).state;
   return log.map(({ p, a }) => {
     const r = applyAction(s, p, a);
     if (!r.ok) throw new Error(`the log doesn't replay at ${s.seq}: ${r.error}`);

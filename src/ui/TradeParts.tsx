@@ -1,3 +1,4 @@
+import { useT } from '../i18n';
 // The pieces every trade is built from, with players or with the supply: the deal at the top, what
 // goes out on the left and what comes in on the right, and below it the things you can put in,
 // as tiles of one size in one grid (a tap adds one; a tap on the deal takes one back). Building a
@@ -22,6 +23,7 @@ export interface DealItem {
 
 /** A side of the deal, its things as chips that each give one back when tapped (Shift-click takes all back). */
 function Side({ label, tone, items, onTake, empty, active, onPick }: { label: string; tone: 'give' | 'get'; items: DealItem[]; onTake?: (id: string, all?: boolean) => void; empty: ReactNode; active?: boolean; onPick?: () => void }) {
+  const tr = useT();
   return (
     // (Where a side is chosen to fill, a tap anywhere on it chooses it; its label is the button that says so.)
     <div className={`deal-side ${tone}${onPick ? ' pickable' : ''}${active ? ' active' : ''}`} role="group" aria-label={label} onClick={onPick}>
@@ -34,7 +36,7 @@ function Side({ label, tone, items, onTake, empty, active, onPick }: { label: st
       )}
       {active && (
         <span className="deal-choosing" aria-hidden>
-          Choosing
+          {tr("Choosing")}
         </span>
       )}
       <div className="deal-items" aria-live="polite">
@@ -52,7 +54,7 @@ function Side({ label, tone, items, onTake, empty, active, onPick }: { label: st
                   e.stopPropagation();
                   onTake(it.id, e.shiftKey);
                 }}
-                aria-label={`${it.n} ${it.name}: take one back`}
+                aria-label={`${it.n} ${tr.copy(it.name)}: take one back`}
               >
                 <img src={asset(it.icon)} alt="" draggable={false} />
                 <b>{it.n}</b>
@@ -61,7 +63,7 @@ function Side({ label, tone, items, onTake, empty, active, onPick }: { label: st
                 </span>
               </button>
             ) : (
-              <span key={it.id} className="deal-chip still" role="img" aria-label={`${it.n} ${it.name}`}>
+              <span key={it.id} className="deal-chip still" role="img" aria-label={`${it.n} ${tr.copy(it.name)}`}>
                 <img src={asset(it.icon)} alt="" draggable={false} />
                 <b>{it.n}</b>
               </span>
@@ -77,12 +79,13 @@ function Side({ label, tone, items, onTake, empty, active, onPick }: { label: st
  * The deal: what you give, what you get, side by side. `onSwap` turns it round (the arrow between
  * the sides is its button); without it the arrow only reads left to right.
  */
-export function Deal({ give, get, giveLabel = 'You give', getLabel = 'You get', onTakeGive, onTakeGet, onSwap, giveEmpty, getEmpty, active, onPick }: { give: DealItem[]; get: DealItem[]; giveLabel?: string; getLabel?: string; onTakeGive?: (id: string, all?: boolean) => void; onTakeGet?: (id: string, all?: boolean) => void; onSwap?: () => void; giveEmpty: ReactNode; getEmpty: ReactNode; active?: 'give' | 'get'; onPick?: (side: 'give' | 'get') => void }) {
+export function Deal({ give, get, giveLabel, getLabel, onTakeGive, onTakeGet, onSwap, giveEmpty, getEmpty, active, onPick }: { give: DealItem[]; get: DealItem[]; giveLabel?: string; getLabel?: string; onTakeGive?: (id: string, all?: boolean) => void; onTakeGet?: (id: string, all?: boolean) => void; onSwap?: () => void; giveEmpty: ReactNode; getEmpty: ReactNode; active?: 'give' | 'get'; onPick?: (side: 'give' | 'get') => void }) {
+  const tr = useT();
   return (
     <div className="deal">
-      <Side label={giveLabel} tone="give" items={give} onTake={onTakeGive} empty={giveEmpty} active={active === 'give'} onPick={onPick && (() => onPick('give'))} />
+      <Side label={giveLabel ?? tr('You give')} tone="give" items={give} onTake={onTakeGive} empty={giveEmpty} active={active === 'give'} onPick={onPick && (() => onPick('give'))} />
       {onSwap ? (
-        <button type="button" className="deal-swap" onClick={onSwap} disabled={give.length === 0 && get.length === 0} aria-label="Swap sides" title="Swap sides">
+        <button type="button" className="deal-swap" onClick={onSwap} disabled={give.length === 0 && get.length === 0} aria-label={tr("Swap sides")} title={tr("Swap sides")}>
           <LineIcon name="swap" size={18} />
         </button>
       ) : (
@@ -90,7 +93,7 @@ export function Deal({ give, get, giveLabel = 'You give', getLabel = 'You get', 
           <LineIcon name="arrowRight" size={18} />
         </span>
       )}
-      <Side label={getLabel} tone="get" items={get} onTake={onTakeGet} empty={getEmpty} active={active === 'get'} onPick={onPick && (() => onPick('get'))} />
+      <Side label={getLabel ?? tr('You get')} tone="get" items={get} onTake={onTakeGet} empty={getEmpty} active={active === 'get'} onPick={onPick && (() => onPick('get'))} />
     </div>
   );
 }
@@ -112,6 +115,7 @@ export interface TileSpec {
 
 /** Tiles of one size in one grid, under a heading saying what a tap does. Right-click decrements when `onAltTap` is supplied. */
 export function Palette({ label, tone, tiles, onTap, onAltTap }: { label: string; tone: 'give' | 'get'; tiles: TileSpec[]; onTap: (id: string, shift?: boolean) => void; onAltTap?: (id: string) => void }) {
+  const tr = useT();
   return (
     <div className="palette" role="group" aria-label={label}>
       <span className="palette-label">{label}</span>
@@ -122,7 +126,7 @@ export function Palette({ label, tone, tiles, onTap, onAltTap }: { label: string
             type="button"
             className={`tile ${tone}${t.picked ? ' picked' : ''}`}
             aria-disabled={t.off ? true : undefined}
-            aria-label={`${t.name}, ${t.sub}${t.badge ? `, ${t.badge}` : ''}${t.picked ? `, ${t.picked} in the deal` : ''}${t.off ? `. ${t.off}` : ''}`}
+            aria-label={`${tr.copy(t.name)}, ${t.sub}${t.badge ? `, ${t.badge}` : ''}${t.picked ? `, ${t.picked} in the deal` : ''}${t.off ? `. ${t.off}` : ''}`}
             title={t.off ?? undefined}
             onClick={(e) => (t.off ? explain(t.off) : onTap(t.id, e.shiftKey))}
             onContextMenu={
@@ -137,7 +141,7 @@ export function Palette({ label, tone, tiles, onTap, onAltTap }: { label: string
             {t.badge && <span className={`tile-badge chip rate ${t.badgeClass ?? ''}`}>{t.badge}</span>}
             {!!t.picked && <span className="tile-n">{t.picked}</span>}
             <img src={asset(t.icon)} alt="" draggable={false} />
-            <b>{t.name}</b>
+            <b>{tr.copy(t.name)}</b>
             <small>{t.sub}</small>
           </button>
         ))}
@@ -153,7 +157,8 @@ export const cardItems = (rc: CardCounts, kinds: readonly Card[]): DealItem[] =>
  * A trade of cards with other players, built by tapping: your cards to give, the kinds to ask for.
  * A kind goes one way only. `open`: asking for nothing is allowed, an open offer the others bid on.
  */
-export function CardDeal({ give, get, onGive, onGet, kinds, mine, open = false, giveLabel = 'You give', getLabel = 'You get', pick = false, startSide = 'give' }: { give: CardCounts; get: CardCounts; onGive: (v: CardCounts) => void; onGet: (v: CardCounts) => void; kinds: readonly Card[]; mine: CardCounts; open?: boolean; giveLabel?: string; getLabel?: string; pick?: boolean; startSide?: 'give' | 'get' }) {
+export function CardDeal({ give, get, onGive, onGet, kinds, mine, open = false, giveLabel, getLabel, pick = false, startSide = 'give' }: { give: CardCounts; get: CardCounts; onGive: (v: CardCounts) => void; onGet: (v: CardCounts) => void; kinds: readonly Card[]; mine: CardCounts; open?: boolean; giveLabel?: string; getLabel?: string; pick?: boolean; startSide?: 'give' | 'get' }) {
+  const tr = useT();
   const maxAsk = useUI((s) => resourceSupply(s.view?.players.length ?? 4));
   const less = (rc: CardCounts, r: string) => ({ ...rc, [r]: Math.max(0, rc[r as Card] - 1) });
   // `pick` (Sea Glass): one grid of tiles, for whichever side was tapped last; what you get reads "You want".
@@ -161,18 +166,18 @@ export function CardDeal({ give, get, onGive, onGet, kinds, mine, open = false, 
   const giveTiles = kinds.map((r) => ({
     id: r,
     icon: CARD_ICON[r],
-    name: CARD_NAMES[r],
-    sub: mine[r] ? `have ${mine[r] - give[r]}` : 'none',
+    name: tr.copy(CARD_NAMES[r]),
+    sub: mine[r] ? tr.format('haveAmount', { count: mine[r] - give[r] }) : tr('none'),
     picked: give[r],
-    off: get[r] > 0 ? `You're asking for ${CARD_NAMES[r].toLowerCase()}` : mine[r] - give[r] <= 0 ? (mine[r] ? `All your ${CARD_NAMES[r].toLowerCase()} is in the deal` : `You have no ${CARD_NAMES[r].toLowerCase()}`) : null,
+    off: get[r] > 0 ? tr.format('askingResource', { resource: tr.copy(CARD_NAMES[r]).toLowerCase() }) : mine[r] - give[r] <= 0 ? (mine[r] ? tr.format('allResourceInDeal', { resource: tr.copy(CARD_NAMES[r]).toLowerCase() }) : tr.format('noResource', { resource: tr.copy(CARD_NAMES[r]).toLowerCase() })) : null,
   }));
   const getTiles = kinds.map((r) => ({
     id: r,
     icon: CARD_ICON[r],
-    name: CARD_NAMES[r],
-    sub: get[r] ? `${get[r]} asked` : 'ask',
+    name: tr.copy(CARD_NAMES[r]),
+    sub: get[r] ? tr.format('askAmount', { count: get[r] }) : tr('ask'),
     picked: get[r],
-    off: give[r] > 0 ? `You're giving ${CARD_NAMES[r].toLowerCase()}` : get[r] >= maxAsk ? 'That’s all there are' : null,
+    off: give[r] > 0 ? tr.format('givingResource', { resource: tr.copy(CARD_NAMES[r]).toLowerCase() }) : get[r] >= maxAsk ? tr("That’s all there are") : null,
   }));
   const addGive = (r: string, shift = false) => {
     const k = r as Card;
@@ -210,7 +215,7 @@ export function CardDeal({ give, get, onGive, onGet, kinds, mine, open = false, 
     setSide(s);
   };
   if (pick) {
-    const want = getLabel === 'You get' ? 'You want' : getLabel;
+    const want = !getLabel || getLabel === 'You get' ? tr("You want") : getLabel;
     return (
       <>
         <Deal
@@ -221,12 +226,12 @@ export function CardDeal({ give, get, onGive, onGet, kinds, mine, open = false, 
           onTakeGive={takeGive}
           onTakeGet={takeGet}
           onSwap={swapSides}
-          giveEmpty={isTouch() ? 'Tap to choose' : 'Choose…'}
-          getEmpty={open ? `${isTouch() ? 'Tap to choose' : 'Choose'}, or leave open for bids` : isTouch() ? 'Tap to choose' : 'Choose…'}
+          giveEmpty={isTouch() ? tr("Tap to choose") : tr("Choose…")}
+          getEmpty={open ? `${isTouch() ? tr("Tap to choose") : tr("Choose")}, or leave open for bids` : isTouch() ? tr("Tap to choose") : tr("Choose…")}
           active={side}
           onPick={pickSide}
         />
-        {side === 'give' ? <Palette label="Choose what you give" tone="give" onTap={addGive} onAltTap={(r) => takeGive(r)} tiles={giveTiles} /> : <Palette label="Choose what you want" tone="get" onTap={addGet} onAltTap={(r) => takeGet(r)} tiles={getTiles} />}
+        {side === 'give' ? <Palette label={tr("Choose what you give")} tone="give" onTap={addGive} onAltTap={(r) => takeGive(r)} tiles={giveTiles} /> : <Palette label={tr("Choose what you want")} tone="get" onTap={addGet} onAltTap={(r) => takeGet(r)} tiles={getTiles} />}
       </>
     );
   }
@@ -241,10 +246,10 @@ export function CardDeal({ give, get, onGive, onGet, kinds, mine, open = false, 
         onTakeGet={takeGet}
         onSwap={swapSides}
         giveEmpty="Tap your cards below"
-        getEmpty={open ? 'Any offer: leave it empty and they bid' : 'Tap what you want below'}
+        getEmpty={open ? tr("Any offer: leave it empty and they bid") : tr("Tap what you want below")}
       />
-      <Palette label="Your cards · tap to give" tone="give" onTap={addGive} onAltTap={(r) => takeGive(r)} tiles={giveTiles} />
-      <Palette label="Ask for · tap to want" tone="get" onTap={addGet} onAltTap={(r) => takeGet(r)} tiles={getTiles} />
+      <Palette label={tr("Your cards · tap to give")} tone="give" onTap={addGive} onAltTap={(r) => takeGive(r)} tiles={giveTiles} />
+      <Palette label={tr("Ask for · tap to want")} tone="get" onTap={addGet} onAltTap={(r) => takeGet(r)} tiles={getTiles} />
     </>
   );
 }

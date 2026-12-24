@@ -1,9 +1,9 @@
 # Online play
 
 Hexplorers' online play runs end to end on one machine and on the live site
-(hexplorers.xyz): `wrangler.toml` runs the room
-server as the site's Worker, the rooms as a Durable Object and the services in D1
-(`exploratory`). Without an R2 bucket bound, replays and maps go in a D1 table
+(hexplorers.xyz). The Cloudflare runtime uses a Worker, one Durable Object per room and D1
+for services. `wrangler.toml` is the template for environment-specific settings.
+Without an R2 bucket bound, replays and maps go in a D1 table
 (`D1Blobs` in `server/cloudflare/adapter.ts`). On the live site the sign-ins, email and Turnstile
 are off until their keys are set. Solo play needs none of it.
 
@@ -21,27 +21,31 @@ with a code) and sections for friends, notifications and your account.
 ## Running it
 
 ```bash
-npm run dev
+HEXP_DEV_ONLINE=1 npm run dev
 ```
 
-The API and the room sockets run on Vite's own server. Open the Multiplayer page, host a
-room, and open the room's link in a second browser profile (or a private window) to be the
-other person.
+The flag enables the API and room sockets on Vite's loopback listener. Open the Multiplayer page,
+host a room, and open the link in a second browser profile (or a private window). Plain `npm run dev`
+serves the client with the online backend disabled.
 
 ```bash
 npm run build && npm run server
 ```
 
-This runs the standalone server: `dist/`, the API and the sockets on port 8787 (`PORT` changes
-it).
+The standalone server serves `dist/`, the API and sockets on `127.0.0.1:8787` (`PORT` changes
+the port). Use a same-machine TLS proxy for HTTPS/WSS on other devices. See the
+[LAN setup and verification criteria](../security/remediation-plan.md#lan-con-https-y-wss).
 
-Local data goes in `.data/` (gitignored):
+The standalone server keeps its existing `.data/` directory (gitignored). The Vite backend uses
+`.hexplorers-vite-<checkout-name>` alongside the checkout, outside the project. Each contains:
 - the service database;
 - one SQLite file per room;
 - blobs (replays and maps);
 - `secrets.json`, the token secret and VAPID keys made on first run.
 
-Deleting `.data/` starts afresh.
+The Vite backend starts with its own data. To reuse trusted development data, stop both servers,
+back it up, and copy it to the new directory with private permissions. Keep a single writer per
+dataset during the copy.
 
 ## What's on, and what turns the rest on
 

@@ -1,3 +1,4 @@
+import { useT } from '../i18n';
 import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion, useIsPresent, useReducedMotionConfig } from 'motion/react';
 import { SPRING_MORPH, SPRING_PANEL } from './motion';
@@ -121,10 +122,11 @@ function dialogFailed() {
  * a word that it's coming, after a beat, so a quick load shows nothing at all.
  */
 function EditorLoading() {
+  const tr = useT();
   return (
     <div className="editor-loading" role="status">
       <span className="editor-loading-card parchment">
-        Unrolling the chart…
+        {tr("Unrolling the chart…")}
         <i aria-hidden />
       </span>
     </div>
@@ -133,13 +135,14 @@ function EditorLoading() {
 
 /** Another tab took over the saved game this one is playing: the game goes on here, unsaved, until you play here again. */
 function SaveAway() {
+  const tr = useT();
   const away = useUI((s) => s.saveAway && s.screen === 'game');
   if (!away) return null;
   return (
     <div className="errorbar" role="status" style={{ pointerEvents: 'auto', display: 'flex', gap: 12, alignItems: 'center' }}>
-      <span>This game is open in another tab</span>
+      <span>{tr("This game is open in another tab")}</span>
       <button type="button" className="btn gold small" onClick={() => session.reclaimSave()}>
-        Play here
+        {tr("Play here")}
       </button>
     </div>
   );
@@ -370,14 +373,14 @@ function CompactDockActions() {
   return replay ? <ActionBar /> : <CompactActions />;
 }
 
-function ago(ms: number) {
+function ago(ms: number, tr: ReturnType<typeof useT>) {
   const min = Math.floor(ms / 60000);
-  if (min < 1) return 'just now';
-  if (min < 60) return `${min} min ago`;
+  if (min < 1) return tr('just now');
+  if (min < 60) return tr.format('minutesAgo', { count: min });
   const h = Math.floor(min / 60);
-  if (h < 24) return `${h} h ago`;
+  if (h < 24) return tr.format('hoursAgo', { count: h });
   const d = Math.floor(h / 24);
-  return d === 1 ? 'yesterday' : `${d} days ago`;
+  return d === 1 ? tr('yesterday') : tr.format('daysAgo', { count: d });
 }
 
 /** The title's choices, remembered for next time. */
@@ -492,6 +495,7 @@ const ENTER = SPRING_PANEL;
  * voyage is being set up, the card that started it fills as it goes.
  */
 function MainMenu({ items, busy, first, from, replay }: { items: MenuItem[]; busy: string | null; first: boolean; from: string | null; replay?: () => void }) {
+  const tr = useT();
   const refs = useRef<(HTMLButtonElement | null)[]>([]);
   const index = (id: string | null) => items.findIndex((it) => it.id === id);
   const touch = isTouch();
@@ -527,10 +531,10 @@ function MainMenu({ items, busy, first, from, replay }: { items: MenuItem[]; bus
   // already there: it is the page, shrinking).
   const enter = (i: number) => ({ ...ENTER, delay: delay + 0.06 + i * 0.045 });
   return (
-    <nav className="menu" aria-label="Main menu">
+    <nav className="menu" aria-label={tr("Main menu")}>
       <motion.div className="menu-plaque parchment" initial={{ opacity: 0, x: -24 }} animate={{ opacity: 1, x: 0, transition: { ...ENTER, delay } }} exit={{ opacity: 0, x: -16, transition: { duration: 0.2 } }}>
         <h1 className="logo">Hexplorers</h1>
-        <p className="menu-tagline">Sail · trade · prosper</p>
+        <p className="menu-tagline">{tr("Sail · trade · prosper")}</p>
       </motion.div>
       <ul className="menu-cards" onKeyDown={onKey}>
         {items.map((it, i) => (
@@ -599,10 +603,10 @@ function MainMenu({ items, busy, first, from, replay }: { items: MenuItem[]; bus
         {replay ? (
           <button className="link-btn" onClick={replay} disabled={busy !== null}>
             <LineIcon name="play" size={16} />
-            Watch your last game
+            {tr("Watch your last game")}
           </button>
         ) : (
-          <span>Saved on this device as you play</span>
+          <span>{tr("Saved on this device as you play")}</span>
         )}
         <span className="menu-foot-end">
           <button
@@ -615,7 +619,7 @@ function MainMenu({ items, busy, first, from, replay }: { items: MenuItem[]; bus
             disabled={busy !== null}
           >
             <LineIcon name="info" size={16} />
-            About
+            {tr("About")}
           </button>
           <span className="menu-keys" aria-hidden>
             <kbd>↑</kbd>
@@ -631,7 +635,8 @@ function MainMenu({ items, busy, first, from, replay }: { items: MenuItem[]; bus
  * A page of the menu (Singleplayer, Multiplayer), grown out of its card: the card's mark and
  * title stay at its head, after the way back, and the rest fades in as it opens.
  */
-function MenuPage({ id, grown, title, icon, onBack, back: backTo = 'Menu', children, className = '' }: { id: string; grown: boolean; title: string; icon: React.ReactNode; onBack: () => void; /** Where the way back goes, as its label (the menu, or the page this one was opened from). */ back?: string; children: React.ReactNode; className?: string }) {
+function MenuPage({ id, grown, title, icon, onBack, back: backTo, children, className = '' }: { id: string; grown: boolean; title: string; icon: React.ReactNode; onBack: () => void; /** Where the way back goes, as its label (the menu, or the page this one was opened from). */ back?: string; children: React.ReactNode; className?: string }) {
+  const tr = useT();
   const back = useRef<HTMLButtonElement>(null);
   const compact = useCompact();
   const glass = useUI((s) => s.settings.look === 'glass');
@@ -674,7 +679,7 @@ function MenuPage({ id, grown, title, icon, onBack, back: backTo = 'Menu', child
         <div className="page-head">
           <button ref={back} className="back-btn" onClick={onBack}>
             {ICONS.back}
-            <Morph>{backTo}</Morph>
+            <Morph>{backTo ?? tr('Menu')}</Morph>
           </button>
           <span className="menu-seal">{icon}</span>
           <h2>
@@ -688,6 +693,7 @@ function MenuPage({ id, grown, title, icon, onBack, back: backTo = 'Menu', child
 }
 
 function TitleScreen() {
+  const tr = useT();
   const [name, setName] = useState(() => {
     try {
       return localStorage.getItem('exploratory.name') ?? 'You';
@@ -763,7 +769,7 @@ function TitleScreen() {
     if (!asked) return;
     useEditor.setState({ playMap: null });
     if (!getMap(asked.id)) {
-      showError('That map isn’t among your maps any more: save it in the editor to play it', 5000);
+      showError(tr("That map isn’t among your maps any more: save it in the editor to play it"), 5000);
       return;
     }
     choose({ shift: asked.points - ((checkCustomMap(getMap(asked.id)!.map, { players, victoryPoints: 10 }).figures?.suggested ?? 10) + extra) });
@@ -847,11 +853,11 @@ function TitleScreen() {
       // (Never silently: the button only going back to Set sail reads as nothing having happened.
       // A part of the game that won't load is most often a release deployed since the page opened.)
       const stale = !offline && /dynamically imported module|module script failed|Loading chunk/i.test(String((e as Error)?.message ?? e));
-      if (offline) showError('The expansions couldn’t be loaded: check your connection and try again', 6000);
-      else if (stale) showError('A new version is out: reload the page to set sail', 8000);
-      else if (how === 'continue' && unusable) showError('That saved game can’t be resumed with this version, so it was cleared', 6000);
-      else if (how === 'replay' && unusable) showError('That replay can’t be played with this version, so it was cleared', 6000);
-      else if (!unusable) showError('The voyage couldn’t start: try again, or reload the page', 6000);
+      if (offline) showError(tr("The expansions couldn’t be loaded: check your connection and try again"), 6000);
+      else if (stale) showError(tr("A new version is out: reload the page to set sail"), 8000);
+      else if (how === 'continue' && unusable) showError(tr("That saved game can’t be resumed with this version, so it was cleared"), 6000);
+      else if (how === 'replay' && unusable) showError(tr("That replay can’t be played with this version, so it was cleared"), 6000);
+      else if (!unusable) showError(tr("The voyage couldn’t start: try again, or reload the page"), 6000);
       setSave(loadSave());
       setStarting(null);
     }
@@ -919,10 +925,10 @@ function TitleScreen() {
     botDifficulty: difficulty,
   };
   const compact = useCompact();
-  const variants = [shift !== 0 && `${points} points`, robber === 'friendly' && 'Friendly robber', rolls === 'deck' && !almanac && 'Event deck'].filter(Boolean);
-  const mixName = mix.preset?.name ?? (expansions.length === 1 ? EXPANSIONS.find((e) => e.id === expansions[0])!.name : expansions.length ? `${expansions.length} expansions` : 'Base game');
-  const island = custom ? custom.name : expansions.length || mix.map !== 'classic' ? (MAP_INFO[mix.map]?.name ?? mixName) : layout === 'beginner' && players <= 4 ? 'Beginner set-up' : numbers === 'balanced' ? 'Random, balanced' : 'Random island';
-  const summary = `${opponents + 1} players · ${difficulty[0].toUpperCase()}${difficulty.slice(1)} · ${expansions.length && island !== mixName ? `${mixName} · ` : ''}${island}${variants.map((v) => ` · ${v}`).join('')}`;
+  const variants = [shift !== 0 && tr.format('points', { count: points }), robber === 'friendly' && tr("Friendly robber"), rolls === 'deck' && !almanac && tr("Event deck")].filter(Boolean);
+  const mixName = mix.preset?.name ?? (expansions.length === 1 ? EXPANSIONS.find((e) => e.id === expansions[0])!.name : expansions.length ? `${expansions.length} expansions` : tr("Base game"));
+  const island = custom ? custom.name : expansions.length || mix.map !== 'classic' ? (MAP_INFO[mix.map]?.name ?? mixName) : layout === 'beginner' && players <= 4 ? tr("Beginner set-up") : numbers === 'balanced' ? tr("Random, balanced") : tr("Random island");
+  const summary = `${tr.format('players', { count: opponents + 1 })} · ${tr.copy(difficulty[0].toUpperCase() + difficulty.slice(1))} · ${expansions.length && island !== mixName ? `${mixName} · ` : ''}${island}${variants.map((v) => ` · ${v}`).join('')}`;
   const seg = <T extends string | number>(opts: [T, string][], v: T, on: (x: T) => void) => (
     <div className="seg">
       {opts.map(([k, label]) => (
@@ -935,23 +941,23 @@ function TitleScreen() {
   const press = () => (sfx.unlock(), sfx.play('click'));
   const options = (
     <>
-      <div className="field" role="group" aria-label="Players">
-        <span className="field-label">Players</span>
+      <div className="field" role="group" aria-label={tr("Players")}>
+        <span className="field-label">{tr("Players")}</span>
         {seg<2 | 3 | 4 | 5>([[2, '3'], [3, '4'], [4, '5'], [5, '6']], opponents, setOpponents)}
-        {players >= 5 && <span className="field-hint">Larger island, scaled supplies and a paired build turn after every turn</span>}
+        {players >= 5 && <span className="field-hint">{tr('Larger island, scaled supplies and a paired build turn after every turn')}</span>}
       </div>
-      <div className="field" role="group" aria-label="Difficulty" aria-describedby="difficulty-note">
-        <span className="field-label">Difficulty</span>
-        {seg<NewGameConfig['difficulty']>([['easy', 'Easy'], ['normal', 'Normal'], ['hard', 'Hard']], difficulty, setDifficulty)}
+      <div className="field" role="group" aria-label={tr("Difficulty")} aria-describedby="difficulty-note">
+        <span className="field-label">{tr("Difficulty")}</span>
+        {seg<NewGameConfig['difficulty']>([['easy', tr("Easy")], ['normal', tr("Normal")], ['hard', tr("Hard")]], difficulty, setDifficulty)}
         <span className="field-hint" id="difficulty-note">
-          {DIFFICULTY_BLURBS[difficulty]}
+          {tr.copy(DIFFICULTY_BLURBS[difficulty])}
         </span>
       </div>
       {/* (Expansions always play on a random island: the beginner positions are the base game's.
           A preset with a map of its own, All Hands, takes no other.) */}
       {!mix.preset?.map && (
-        <div className="field" role="group" aria-label="Island" style={{ gridColumn: '1 / -1' }}>
-          <span className="field-label">Island</span>
+        <div className="field" role="group" aria-label={tr("Island")} style={{ gridColumn: '1 / -1' }}>
+          <span className="field-label">{tr("Island")}</span>
           <div className="island-choices">
             {pool.map((id) => {
               // (The base game plays the classic island at random or as the beginner set-up.)
@@ -964,9 +970,9 @@ function TitleScreen() {
               );
             })}
             {expansions.length === 0 && players <= 4 && (
-              <button className={`map-choice tip ${!custom && mix.map === 'classic' && layout === 'beginner' ? 'on' : ''}`} aria-pressed={!custom && mix.map === 'classic' && layout === 'beginner'} data-tip="The classic island laid out the same every game, for a first game" onClick={() => (press(), choose({ map: 'classic', layout: 'beginner', customMap: null }))}>
+              <button className={`map-choice tip ${!custom && mix.map === 'classic' && layout === 'beginner' ? 'on' : ''}`} aria-pressed={!custom && mix.map === 'classic' && layout === 'beginner'} data-tip={tr('The classic island laid out the same every game, for a first game')} onClick={() => (press(), choose({ map: 'classic', layout: 'beginner', customMap: null }))}>
                 {glimpses[BEGINNER] && <MapThumb map={glimpses[BEGINNER]} size={26} />}
-                Beginner set-up
+                {tr("Beginner set-up")}
               </button>
             )}
             {library.map((m) => (
@@ -977,16 +983,16 @@ function TitleScreen() {
             ))}
             <button className="map-choice draw" onClick={() => (press(), set({ screen: 'editor' }))}>
               <LineIcon name="plus" size={16} />
-              {library.length ? 'Draw a map' : 'Draw your own map'}
+              {library.length ? tr("Draw a map") : tr("Draw your own map")}
             </button>
           </div>
         </div>
       )}
       {/* (With expansions the numbers are dealt by the home island's rules: docs/maps.md.) */}
       {!custom && !expansions.length && layout === 'random' && mix.map === 'classic' && (
-        <div className="field" role="group" aria-label="Number discs">
-          <span className="field-label">Number discs</span>
-          {seg<NewGameConfig['numberPlacement']>([['spiral', 'Spiral'], ['balanced', 'Shuffled']], numbers, setNumbers)}
+        <div className="field" role="group" aria-label={tr("Number discs")}>
+          <span className="field-label">{tr("Number discs")}</span>
+          {seg<NewGameConfig['numberPlacement']>([['spiral', tr("Spiral")], ['balanced', tr("Shuffled")]], numbers, setNumbers)}
         </div>
       )}
     </>
@@ -994,38 +1000,38 @@ function TitleScreen() {
   // The variants fold away on desktop too (they are rarely changed, and the page must fit).
   const variantFields = (
     <>
-      <div className="field" role="group" aria-label="Points to win" style={{ gridColumn: '1 / -1' }}>
-        <span className="field-label">Points to win</span>
+      <div className="field" role="group" aria-label={tr("Points to win")} style={{ gridColumn: '1 / -1' }}>
+        <span className="field-label">{tr("Points to win")}</span>
         <div className="points-row">
           <div className="stepper">
-            <button aria-label="Fewer points" disabled={points <= fewest} onClick={() => (press(), setShift(points - 1 - suggested))}>
+            <button aria-label={tr("Fewer points")} disabled={points <= fewest} onClick={() => (press(), setShift(points - 1 - suggested))}>
               −
             </button>
             <b aria-live="polite">
               <Morph>{points}</Morph>
             </b>
-            <button aria-label="More points" disabled={points >= MAX_VICTORY_POINTS} onClick={() => (press(), setShift(points + 1 - suggested))}>
+            <button aria-label={tr("More points")} disabled={points >= MAX_VICTORY_POINTS} onClick={() => (press(), setShift(points + 1 - suggested))}>
               +
             </button>
           </div>
           {points === suggested ? (
-            <span className="points-note">Suggested{custom ? ' for this map' : expansions.length ? ' for this mix' : ''}</span>
+            <span className="points-note">{tr("Suggested")}{custom ? ' for this map' : expansions.length ? ' for this mix' : ''}</span>
           ) : (
             <button className="points-reset" onClick={() => (press(), setShift(0))}>
               <LineIcon name="undo" size={16} />
-              Back to {suggested}, the suggested target
+              {tr("Back to")} {suggested}, the suggested target
             </button>
           )}
         </div>
       </div>
-      <div className="field" role="group" aria-label="Robber">
-        <span className="field-label">Robber</span>
-        {seg<Setup['robber']>([['standard', 'Standard'], ['friendly', 'Friendly']], robber, setRobber)}
+      <div className="field" role="group" aria-label={tr("Robber")}>
+        <span className="field-label">{tr("Robber")}</span>
+        {seg<Setup['robber']>([['standard', tr("Standard")], ['friendly', tr("Friendly")]], robber, setRobber)}
       </div>
       {!almanac && (
-        <div className="field" role="group" aria-label="Rolls">
-          <span className="field-label">Rolls</span>
-          {seg<Setup['rolls']>([['dice', 'Dice'], ['deck', 'Event deck']], rolls, setRolls)}
+        <div className="field" role="group" aria-label={tr("Rolls")}>
+          <span className="field-label">{tr("Rolls")}</span>
+          {seg<Setup['rolls']>([['dice', tr("Dice")], ['deck', tr("Event deck")]], rolls, setRolls)}
         </div>
       )}
     </>
@@ -1033,11 +1039,11 @@ function TitleScreen() {
   // The expansions: a preset is a named set of them, so the chips and the toggles are one choice.
   const expansionFields = (
     <>
-      <div className="field" role="group" aria-label="Presets">
-        <span className="field-label">Presets</span>
+      <div className="field" role="group" aria-label={tr("Presets")}>
+        <span className="field-label">{tr("Presets")}</span>
         <div className="chips">
           <button className={expansions.length ? '' : 'on'} aria-pressed={!expansions.length} onClick={() => (press(), choose({ expansions: [] }))}>
-            Base game
+            {tr("Base game")}
           </button>
           {PRESETS.map((p) => (
             <button key={p.id} className={`tip ${mix.preset === p ? 'on' : ''}`} data-tip={p.blurb} aria-pressed={mix.preset === p} onClick={() => (press(), choose({ expansions: [...p.expansions] }))}>
@@ -1046,8 +1052,8 @@ function TitleScreen() {
           ))}
         </div>
       </div>
-      <div className="field" role="group" aria-label="Expansions">
-        <span className="field-label">Expansions</span>
+      <div className="field" role="group" aria-label={tr("Expansions")}>
+        <span className="field-label">{tr("Expansions")}</span>
         <div className="expansion-toggles">
           {EXPANSIONS.map((e) => (
             <button key={e.id} className={expansions.includes(e.id) ? 'on' : ''} aria-pressed={expansions.includes(e.id)} onClick={() => (press(), toggle(e.id))}>
@@ -1062,7 +1068,7 @@ function TitleScreen() {
           <span className={`grade grade-${mix.grade} tip`} data-tip={GRADES[mix.grade].tip}>
             {GRADES[mix.grade].label}
           </span>
-          <span>Suggested target {suggested} points</span>
+          <span>{tr.format('suggestedTarget', { points: tr.format('points', { count: suggested }) })}</span>
         </p>
       )}
     </>
@@ -1070,7 +1076,7 @@ function TitleScreen() {
   const expansionDetails = (
     <details className="options">
       <summary>
-        <span className="summary-label">Expansions</span>
+        <span className="summary-label">{tr("Expansions")}</span>
         <span className="summary-value">
           <Morph>{mixName}</Morph>
         </span>
@@ -1090,26 +1096,26 @@ function TitleScreen() {
       ? [
           {
             id: 'continue',
-            label: 'Continue',
-            note: `${save.turn > 0 ? `Turn ${save.turn}` : 'Placing the first houses'}${typeof save.savedAt === 'number' ? ` · ${ago(Date.now() - save.savedAt)}` : ''}`,
+            label: tr("Continue"),
+            note: `${save.turn > 0 ? tr.format('turn', { turn: save.turn }) : tr("Placing the first houses")}${typeof save.savedAt === 'number' ? ` · ${ago(Date.now() - save.savedAt, tr)}` : ''}`,
             icon: ICONS.continue,
             primary: true,
             onSelect: () => void resume(),
           },
         ]
       : []),
-    { id: 'solo', label: 'Singleplayer', note: save ? 'A new island against the crew' : 'You against the crew, on a new island', icon: ICONS.solo, primary: !save, onSelect: () => setView('solo') },
-    { id: 'multi', label: 'Multiplayer', note: 'Host a room or join one with a code', icon: ICONS.multi, onIntent: warmMulti, onSelect: () => (setWay('choose'), setView('multi')) },
+    { id: 'solo', label: tr("Singleplayer"), note: save ? tr("A new island against the crew") : tr("You against the crew, on a new island"), icon: ICONS.solo, primary: !save, onSelect: () => setView('solo') },
+    { id: 'multi', label: tr("Multiplayer"), note: tr("Host a room or join one with a code"), icon: ICONS.multi, onIntent: warmMulti, onSelect: () => (setWay('choose'), setView('multi')) },
     {
       id: 'profile',
-      label: 'Profile',
-      note: `${name.trim() && name.trim().toLowerCase() !== 'you' ? name.trim() : 'Your name'} · picture, colour and account`,
+      label: tr("Profile"),
+      note: `${name.trim() && name.trim().toLowerCase() !== 'you' ? name.trim() : tr("Your name")} · ${tr('Picture, colour and account')}`,
       icon: profileFace,
       onSelect: () => setView('profile'),
     },
-    { id: 'editor', label: 'Map editor', note: 'Draw an island of your own', icon: ICONS.editor, onSelect: () => set({ screen: 'editor' }) },
-    { id: 'settings', label: 'Settings', note: 'Look, play, sound and access', icon: ICONS.settings, small: true, onSelect: () => set({ modal: 'settings' }) },
-    { id: 'rules', label: 'How to play', note: 'Rules, expansions and controls', icon: ICONS.rules, small: true, onSelect: () => set({ modal: 'rules' }) },
+    { id: 'editor', label: tr("Map editor"), note: tr("Draw an island of your own"), icon: ICONS.editor, onSelect: () => set({ screen: 'editor' }) },
+    { id: 'settings', label: tr("Settings"), note: tr("Look, play, sound and access"), icon: ICONS.settings, small: true, onSelect: () => set({ modal: 'settings' }) },
+    { id: 'rules', label: tr("How to play"), note: tr("Rules, expansions and controls"), icon: ICONS.rules, small: true, onSelect: () => set({ modal: 'rules' }) },
   ];
   return (
     // The menu's highlight is in your colour, as your panel's is in the game.
@@ -1137,7 +1143,7 @@ function TitleScreen() {
           />
         )}
         {present && view === 'solo' && (
-          <MenuPage key="solo" id="solo" grown={from === 'main'} title="Singleplayer" icon={ICONS.solo} onBack={toMain}>
+          <MenuPage key="solo" id="solo" grown={from === 'main'} title={tr("Singleplayer")} icon={ICONS.solo} onBack={toMain}>
             <div className="form">
               {/* (Your name, colour and picture are the Profile page's, as on the Multiplayer page: here,
                   who you'll be, and a way there. One less screenful between you and Set sail.) */}
@@ -1148,7 +1154,7 @@ function TitleScreen() {
                 <div className="option-folds">
                   <details className="options">
                     <summary>
-                      <span className="summary-label">Game</span>
+                      <span className="summary-label">{tr("Game")}</span>
                       <span className="summary-value">{summary}</span>
                       <LineIcon name="chevronDown" size={16} />
                     </summary>
@@ -1165,8 +1171,8 @@ function TitleScreen() {
                   {expansionDetails}
                   <details className="options">
                     <summary>
-                      <span className="summary-label">Variants</span>
-                      <span className="summary-value">{variants.length ? variants.join(' · ') : 'Standard rules'}</span>
+                      <span className="summary-label">{tr("Variants")}</span>
+                      <span className="summary-value">{variants.length ? variants.join(' · ') : tr("Standard rules")}</span>
                       <LineIcon name="chevronDown" size={16} />
                     </summary>
                     <div className="options-body" style={{ gridTemplateColumns: almanac ? '1fr 1fr' : '1fr' }}>
@@ -1193,8 +1199,8 @@ function TitleScreen() {
                 ))}
               </ul>
             )}
-            {!custom && !mix.playable && <p className="page-note">This mix’s map isn’t charted yet.</p>}
-            {save && <p className="page-note">A new game replaces your saved one{save.turn > 0 ? ` (turn ${save.turn})` : ''}.</p>}
+            {!custom && !mix.playable && <p className="page-note">{tr("This mix’s map isn’t charted yet.")}</p>}
+            {save && <p className="page-note">{save.turn > 0 ? tr.format('saveReplaced', { turn: save.turn }) : tr('A new game replaces your saved one') + '.'}</p>}
             <div className="title-actions">
               {/* While the game is being set up the button stays lit and fills as it goes, rather
                   than greying out (which read as stuck); start() ignores further presses. */}
@@ -1202,7 +1208,7 @@ function TitleScreen() {
                 {/* (A pale wash filling it from its leading edge, clipped to its shape: the label stays clear.) */}
                 {starting && <SailFill />}
                 {!starting && <LineIcon name="ship" size={20} />}
-                <span style={{ position: 'relative' }}>{starting ? <SailLabel /> : 'Set sail'}</span>
+                <span style={{ position: 'relative' }}>{starting ? <SailLabel /> : tr("Set sail")}</span>
               </button>
             </div>
           </MenuPage>
@@ -1212,10 +1218,10 @@ function TitleScreen() {
             key="profile"
             id="profile"
             grown={from === 'main'}
-            title="Profile"
+            title={tr("Profile")}
             icon={profileFace}
             // (Opened from a page's "Sailing as", the way back is to that page.)
-            back={from === 'solo' ? 'Singleplayer' : from === 'multi' ? 'Multiplayer' : 'Menu'}
+            back={from === 'solo' ? tr("Singleplayer") : from === 'multi' ? tr("Multiplayer") : tr("Menu")}
             onBack={() => {
               remember();
               if (from === 'solo' || from === 'multi') setView(from);
@@ -1232,10 +1238,10 @@ function TitleScreen() {
             key="multi"
             id="multi"
             grown={from === 'main'}
-            title={way === 'host' ? 'Host a room' : way === 'join' ? 'Join a room' : 'Multiplayer'}
+            title={way === 'host' ? 'Host a room' : way === 'join' ? 'Join a room' : tr("Multiplayer")}
             icon={ICONS.multi}
             // (From a chosen way, back is to the choice of ways; from there, to the menu.)
-            back={way === 'choose' ? 'Menu' : 'Multiplayer'}
+            back={way === 'choose' ? tr("Menu") : tr("Multiplayer")}
             onBack={way === 'choose' ? toMain : () => (sfx.play('click'), setWay('choose'))}
             className="multi-page"
           >
