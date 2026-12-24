@@ -1,44 +1,22 @@
 # Hexplorers en modo individual
 
-Este procedimiento sirve el build estático mediante Vite Preview en `127.0.0.1:4173`. Abrí una terminal en la raíz del checkout, con Node.js y npm disponibles, sin credenciales reales ni archivos `.env` locales. Para el checkout validado se usó Node.js 22.24.0 y npm 10.9.9.
-
 ## Preparar y arrancar
 
-Prepará un entorno temporal sin configuración de npm ni credenciales de usuario. Cuando cambie el lockfile, instalá desde el registro oficial con los scripts deshabilitados. Si ya contás con una caché verificada que contiene los paquetes del lockfile, podés sumar `--offline --cache=/ruta/a/la/cache` al comando de instalación.
+Desde la raíz del checkout en Docker Sandbox, usá Node.js 22.13 o posterior y npm. Para gestionar los servidores se requiere Linux con pidfd y Python 3.9 o posterior.
 
 ```sh
-hexplorers_run=$(mktemp -d)
-mkdir "$hexplorers_run/home"
-touch "$hexplorers_run/user.npmrc" "$hexplorers_run/global.npmrc"
-hexplorers_path="$(dirname "$(command -v node)"):/usr/bin:/bin"
-
-env -i HOME="$hexplorers_run/home" PATH="$hexplorers_path" \
-  npm ci --ignore-scripts --no-audit --no-fund \
-  --registry=https://registry.npmjs.org/ \
-  --userconfig="$hexplorers_run/user.npmrc" \
-  --globalconfig="$hexplorers_run/global.npmrc" &&
-env -i HOME="$hexplorers_run/home" PATH="$hexplorers_path" \
-  npm ls --depth=0 vite ws \
-  --userconfig="$hexplorers_run/user.npmrc" \
-  --globalconfig="$hexplorers_run/global.npmrc"
+scripts/local/install.sh
+scripts/local/build.sh solo
+scripts/local/start.sh solo
+scripts/local/status.sh solo
+scripts/local/stop.sh solo
 ```
 
-Para este lockfile, las versiones esperadas son `vite@8.3.7` y `ws@8.23.0`. Después de cambiar el código, reconstruí solo el cliente. En modo individual, mantené `HEXP_DEV_ONLINE=0`. Si `4173` está ocupado, `--strictPort` hace que Vite se detenga para que puedas liberar ese puerto.
+La instalación reutiliza `node_modules` cuando coincide con el lockfile y usa la caché habitual de npm. Si necesitás trabajar sin red, usá `scripts/local/install.sh --offline`. El build reutiliza los artefactos cuya huella coincide con las entradas actuales. Los builds previos sin huella requieren una compilación inicial. El arranque requiere un build vigente.
 
-```sh
-env -i HOME="$hexplorers_run/home" PATH="$hexplorers_path" HEXP_DEV_ONLINE=0 \
-  npm --ignore-scripts run build &&
-env -i HOME="$hexplorers_run/home" PATH="$hexplorers_path" HEXP_DEV_ONLINE=0 \
-  ./node_modules/.bin/vite preview --host 127.0.0.1 --port 4173 --strictPort
-```
+El preview escucha en `127.0.0.1:4173`. El modo `multiplayer` escucha en `127.0.0.1:8787`. Los PID, datos del piloto y logs se guardan bajo `${XDG_STATE_HOME:-$HOME/.local/state}/hexplorers-local`, separados por checkout. Si necesitás otra ruta, fijá `HEXP_STATE_HOME` a un directorio persistente y escribible fuera del checkout, y usá el mismo valor para todos los comandos.
 
-Si `dist/` ya está actualizado, basta el último comando. Usá `Ctrl+C` para cerrar un preview iniciado en esa terminal. Con el preview activo, podés comprobar desde el sandbox que el cliente responde y que la API está deshabilitada. Los resultados esperados son `200` y `404`, respectivamente.
-
-```sh
-curl --noproxy 127.0.0.1 -sS -o /dev/null -w '%{http_code}\n' http://127.0.0.1:4173/
-curl --noproxy 127.0.0.1 -sS -o /dev/null -w '%{http_code}\n' \
-  -H 'Accept: application/json' http://127.0.0.1:4173/api/config
-```
+Para una prueba dirigida, ejecutá `scripts/local/test.sh tests/server/listener.test.ts`. `scripts/local/test.sh --all` corre la suite general. El resumen incluye la ruta al log completo. [Procedimiento de auditoría con Bubblewrap](security/local-workflow.md#auditorías-con-bubblewrap)
 
 ## Acceder con el túnel SSH de Visual Studio Code
 

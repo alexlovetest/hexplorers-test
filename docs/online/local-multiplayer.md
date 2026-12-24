@@ -4,47 +4,16 @@ El piloto usa invitados y salas del servidor Node. El anfitrión comparte un có
 
 ## Preparar y arrancar en loopback
 
-Usá Node.js 22.13 o posterior y las dependencias del lockfile. Para preparar otra instalación, seguí la [instalación limpia del modo individual](../local-solo.md#preparar-y-arrancar), con `npm ci --ignore-scripts --no-audit --no-fund` y el registro oficial. Las versiones de Vite y ws son 8.3.7 y 8.23.0.
-
-En la copia aislada, ejecutá estos comandos mediante el wrapper de Bubblewrap del [informe de validación](../security/validation-report.md).
+Seguí la [preparación del flujo local](../local-solo.md#preparar-y-arrancar) y usá el modo `multiplayer` para compilar cliente y servidor.
 
 ```sh
-./node_modules/.bin/tsc --noEmit
-./node_modules/.bin/tsc -p tsconfig.server.json --noEmit
-./node_modules/.bin/vitest run --maxWorkers=6 --no-color
-HEXP_DEV_ONLINE=0 ./node_modules/.bin/vite build
-HEXP_DEV_ONLINE=0 ./node_modules/.bin/vite build --ssr server/node/main.ts --outDir dist-server --emptyOutDir
-node scripts/checks/multiplayer-local.mjs
+scripts/local/install.sh
+scripts/local/build.sh multiplayer
+scripts/local/start.sh multiplayer
+curl --noproxy '*' -fsS http://127.0.0.1:8787/api/config
 ```
 
-Desde la carpeta que contiene los dos builds inspeccionados y las dependencias verificadas, iniciá el servidor en primer plano.
-
-```sh
-hexplorers_state="${hexplorers_state:-${XDG_STATE_HOME:-$HOME/.local/state}/hexplorers-pilot}"
-hexplorers_node="$(command -v node)"
-mkdir -p -m 700 "$hexplorers_state/home" "$hexplorers_state/data"
-
-env -i HOME="$hexplorers_state/home" PATH="$(dirname "$hexplorers_node"):/usr/bin:/bin" \
-  PORT=8787 PUBLIC_URL=http://127.0.0.1:8787 \
-  HEXP_LOCAL_MULTIPLAYER=1 HEXP_LOCAL_DATA_DIR="$hexplorers_state/data" \
-  "$hexplorers_node" dist-server/main.js
-```
-
-Detenelo con **Ctrl+C**. Para reiniciar, ejecutá el mismo bloque y conservá el directorio de datos. Usá un directorio de datos nuevo para una prueba descartable. Ubicalo fuera del checkout y de la raíz de archivos servidos. Node escucha únicamente en `127.0.0.1:8787` y termina si el puerto ya está ocupado.
-
-```sh
-curl --noproxy 127.0.0.1 -fsS http://127.0.0.1:8787/api/config
-```
-
-La respuesta debe incluir `"localGuestsOnly":true` y `"online":true`. La vista previa individual usa el puerto 4173.
-
-El piloto de esta validación quedó iniciado en segundo plano. Para detenerlo en este sandbox, verificá el proceso con `ps` y enviá `SIGTERM`. Para reiniciar con esa misma copia, entrá en `/tmp/hexplorers-v02.8dbqvgX1/validation-work`, fijá `hexplorers_state=/tmp/hexplorers-v02.8dbqvgX1/pilot-run` y ejecutá el bloque de arranque con ese valor.
-
-```sh
-hexplorers_pid="$(cat /tmp/hexplorers-v02.8dbqvgX1/pilot-run/pid)"
-ps -p "$hexplorers_pid" -o pid,command
-kill -TERM "$hexplorers_pid"
-```
+La respuesta debe incluir `"localGuestsOnly":true` y `"online":true`. Para consultar o detener el piloto, ejecutá `scripts/local/status.sh multiplayer` o `scripts/local/stop.sh multiplayer`.
 
 ## Acceso y aceptación por túnel SSH
 

@@ -5,6 +5,7 @@ umask 077
 
 local_scripts=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)
 root=$(cd -- "$local_scripts/../.." && pwd -P)
+cd -- "$root"
 
 die() {
   printf '%s\n' "$*" >&2
@@ -29,108 +30,56 @@ lock_state() {
   esac
   mkdir -p -- "$state"
   [[ -O "$state" ]] || die "El estado debe pertenecer al usuario actual."
-  chmod 700 -- "$state"
+  [[ $(stat -c %a -- "$state") == 700 ]] || chmod 700 -- "$state"
   exec 9>"$state/lock"
   flock -x 9
 }
 
+lock_checkout() {
+  exec 8<"$root"
+  flock -x 8
+}
+
 use_node() {
-  node=$(realpath -e -- "$(command -v node)") || die "Se requiere Node.js."
-  node_version=$(env -i "$node" --version)
+  local executable
+  executable=$(command -v node) || die "Se requiere Node.js."
+  node=$(realpath -e -- "$executable")
 }
 
-isolated() {
-  bwrap --unshare-all --unshare-user --unshare-net --disable-userns \
-    --die-with-parent --new-session --clearenv \
-    --ro-bind /usr/bin /usr/bin --ro-bind /usr/lib /usr/lib --ro-bind /usr/lib64 /usr/lib64 \
-    --symlink usr/bin /bin --symlink usr/lib /lib --symlink usr/lib64 /lib64 \
-    --ro-bind "$node" /opt/node/bin/node --proc /proc --dev /dev --tmpfs /tmp \
-    --dir /home/validation --setenv HOME /home/validation \
-    --setenv PATH /opt/node/bin:/usr/bin --setenv LC_ALL C.UTF-8 --setenv HEXP_DEV_ONLINE 0 \
-    "$@" 9>&-
+run_local() {
+  env -i HOME="$HOME" PATH="$(dirname -- "$node"):/usr/bin:/bin" LC_ALL=C.UTF-8 HEXP_DEV_ONLINE=0 "$@"
 }
 
-prepare_work() {
-  local manifest file dep_key npm npm_cache source_key
-  use_node
-  mkdir -p -- "$state"/{work,dependencies,logs}
-  # Solo entradas versionadas. Nunca se monta el checkout en Bubblewrap.
-  snapshot=$(mktemp -d -- "$state/snapshot.XXXXXXXX")
-  trap 'rm -rf -- "$snapshot"' EXIT
-  manifest="$snapshot/files"
-  git -C "$root" ls-files -z --cached --deduplicate -- \
-    index.html package.json package-lock.json 'tsconfig*.json' vite.config.ts wrangler.toml public src server tests >"$manifest"
-  while IFS= read -r -d '' file; do
-    [[ $(realpath -e -- "$root/$file") == "$root/$file" && -f "$root/$file" ]] ||
-      die "Entrada versionada ausente o con enlace: $file"
-  done <"$manifest"
-  tar -C "$root" --format=gnu --mtime=@0 --owner=0 --group=0 \
-    -cf "$snapshot/source.tar" --null --no-recursion -T "$manifest"
-
-  mkdir -- "$snapshot/install"
-  tar -xf "$snapshot/source.tar" -C "$snapshot/install" package.json package-lock.json
-  dep_key=$({ printf '%s\n' "$node_version" "$(uname -m)"; cd -- "$snapshot/install"; sha256sum package.json package-lock.json; } | sha256sum)
-  dep_key=${dep_key%% *}
-  deps="$state/dependencies/$dep_key"
-  if [[ ! -f "$deps/.ready" ]]; then
-    isolated -- /usr/bin/true || die "Bubblewrap no pudo habilitar el aislamiento requerido."
-    npm=$(command -v npm) || die "Se requiere npm para preparar las dependencias."
-    npm_cache=$(realpath -m -- "${HEXP_NPM_CACHE:-$state/npm-cache}")
-    mkdir -- "$snapshot/home"
-    touch -- "$snapshot/user.npmrc" "$snapshot/global.npmrc"
-    (
-      cd -- "$snapshot/install"
-      env -i HOME="$snapshot/home" PATH="$(dirname -- "$node"):$(dirname -- "$npm"):/usr/bin:/bin" \
-        "$npm" ci --ignore-scripts --no-audit --no-fund --offline \
-        --registry=https://registry.npmjs.org/ --cache="$npm_cache" \
-        --userconfig="$snapshot/user.npmrc" --globalconfig="$snapshot/global.npmrc"
-    ) >"$state/logs/install.log" 2>&1 ||
-      die "Falló npm ci. Revisá $state/logs/install.log y la caché verificada HEXP_NPM_CACHE."
-    touch -- "$snapshot/install/.ready"
-    mv -T -- "$snapshot/install" "$deps"
-  fi
-
-  source_key=$({ printf '%s\n' "$dep_key"; cat -- "$snapshot/source.tar"; } | sha256sum)
-  source_key=${source_key%% *}
-  work="$state/work/$source_key"
-  if [[ ! -d "$work" ]]; then
-    mkdir -- "$snapshot/work"
-    tar -xf "$snapshot/source.tar" -C "$snapshot/work"
-    ln -s -- "../../dependencies/$dep_key/node_modules" "$snapshot/work/node_modules"
-    mv -T -- "$snapshot/work" "$work"
-  fi
-  isolated_work="/state/work/$source_key"
-  isolated_deps="/state/dependencies/$dep_key"
+check_dotenv() {
+  local file
+  for file in .env .env.local ".env.$1" ".env.$1.local"; do
+    [[ ! -e "$file" && ! -L "$file" ]] || die "Retirá $file del checkout antes de ejecutar el flujo local."
+  done
 }
 
-in_work() {
-  isolated --bind "$work" "$isolated_work" --bind "$deps" "$isolated_deps" \
-    --chdir "$isolated_work" -- "$@"
+dependencies_current() {
+  run_local "$node" "$local_scripts/dependencies.mjs"
 }
 
-build_part() {
-  local output=$1 entry=$2 config=$3 log
-  shift 3
-  [[ -f "$work/$output/$entry" ]] && return 0
-
-  log=$(mktemp -- "$state/logs/build-$output.XXXXXXXX")
-  if {
-    in_work ./node_modules/.bin/tsc -p "$config" --noEmit --pretty false &&
-      in_work ./node_modules/.bin/vite build --emptyOutDir --outDir "$output.pending" "$@"
-  } >"$log" 2>&1 && [[ -f "$work/$output.pending/$entry" ]]; then
-    mv -T -- "$work/$output.pending" "$work/$output"
-    printf 'Compilado %s. Log: %s\n' "$output" "$log"
-  else
-    tail -n 12 -- "$log" >&2
-    die "Falló la compilación de $output. Log: $log"
-  fi
+require_dependencies() {
+  dependencies_current || die "Dependencias ausentes o desactualizadas. Ejecutá scripts/local/install.sh."
 }
 
-build_work() {
-  build_part dist index.html tsconfig.json
-  if [[ "$mode" == multiplayer ]]; then
-    build_part dist-server main.js tsconfig.server.json --ssr server/node/main.ts
-  fi
+fingerprint_build() {
+  local digest
+  build_cache=node_modules/.cache/hexplorers-local
+  digest=$({
+    run_local "$node" --version
+    find src server public tests -type f -print0 | LC_ALL=C sort -z | xargs -0 -r sha256sum --
+    sha256sum -- index.html package.json package-lock.json tsconfig.json tsconfig.server.json vite.config.ts
+  } | sha256sum)
+  build_key=${digest%% *}
+}
+
+build_current() {
+  local output=$1 entry=$2
+  [[ ! -L "$output" && -f "$output/$entry" &&
+     -f "$build_cache/$output.key" && $(< "$build_cache/$output.key") == "$build_key" ]]
 }
 
 read_pid() {

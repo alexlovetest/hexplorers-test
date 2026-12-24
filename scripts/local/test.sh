@@ -13,11 +13,15 @@ if (( $# )); then
   done
 fi
 
+lock_checkout
+use_node
+require_dependencies
+check_dotenv test
 lock_state
-prepare_work
+mkdir -p -- "$state/logs"
 log=$(mktemp -- "$state/logs/test.XXXXXXXX")
 result=0
-in_work ./node_modules/.bin/vitest run --maxWorkers="$workers" --no-color --reporter=dot "$@" >"$log" 2>&1 || result=$?
+run_local ./node_modules/.bin/vitest run --maxWorkers="$workers" --no-color --reporter=dot "$@" >"$log" 2>&1 || result=$?
 grep -E '^[[:blank:]]*(Test Files|Tests|Duration)[[:blank:]]+' -- "$log" || true
 if (( result )); then
   tail -n 12 -- "$log" >&2
