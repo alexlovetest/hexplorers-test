@@ -1,9 +1,16 @@
-// The links into a room: /r/CODE to join, /w/CODE to watch, and #seat=TOKEN on a link that hands a
-// seat to another device (the token in the fragment, which never reaches a server). The Worker
+// The links into a room: /r/CODE to join, /w/CODE to watch, /p/CODE to project, and #seat=TOKEN
+// on a link that hands a seat to another device (the fragment never reaches a server). The Worker
 // serves the page for these paths; one that reaches the 404 page instead (or an installed app's
 // shortcut) comes as /?go=<path>, so both forms are read.
 
 import { ROOM_CODE_ALPHABET, ROOM_CODE_LENGTH, ROOM_CODE_RE } from '../net/protocol';
+
+const ROOM_LINK_PREFIX = /^\/([rwp])(?=\/|$)/;
+
+/** Paths handled by online navigation at startup, including incomplete links that need tidying. */
+export function isOnlineLinkPath(path: string): boolean {
+  return ROOM_LINK_PREFIX.test(path) || /^\/(u|replay)(\/|$)/.test(path);
+}
 
 export interface RoomLink {
   code: string;
@@ -40,14 +47,16 @@ export const projectorUrl = (code: string, origin = location.origin) => `${origi
 export function linkFrom(loc: Pick<Location, 'pathname' | 'search' | 'hash'>): RoomLink | null {
   const go = new URLSearchParams(loc.search).get('go');
   const path = go && go.startsWith('/') ? go.split(/[?#]/)[0] : loc.pathname;
-  const m = /^\/([rwp])\/([^/]+)\/?$/.exec(path);
-  if (!m) return null;
-  const code = normalizeCode(decodeURIComponent(m[2]));
+  const route = ROOM_LINK_PREFIX.exec(path);
+  if (!route) return null;
+  const room = /^\/([^/]+)\/?$/.exec(path.slice(route[0].length));
+  if (!room) return null;
+  const code = normalizeCode(decodeURIComponent(room[1]));
   if (!isCode(code)) return null;
-  if (m[1] === 'p') return { code, watch: true, projector: true };
+  if (route[1] === 'p') return { code, watch: true, projector: true };
   const seat = new URLSearchParams(loc.hash.replace(/^#/, '')).get('seat') ?? undefined;
   // (The room's seat token: seat.generation.expiry.mac, the last base64url.)
-  return { code, watch: m[1] === 'w', ...(seat && /^[A-Za-z0-9_.-]{8,256}$/.test(seat) && { seat }) };
+  return { code, watch: route[1] === 'w', ...(seat && /^[A-Za-z0-9_.-]{8,256}$/.test(seat) && { seat }) };
 }
 
 /** A replay's path. */

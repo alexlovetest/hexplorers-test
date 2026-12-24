@@ -21,6 +21,7 @@ import { installGlassLight } from './glassLight';
 import { arrival } from './links';
 import { probeGpu, settleGpu } from '../render/core/gpuProbe';
 import { EXPANSIONS, PRESETS, mixOf, type Expansion } from '../engine/presets';
+import { isOnlineLinkPath, linkFrom, profileFrom, replayFrom, showRoomInUrl } from '../online/links';
 
 /** Show a start-up step on the loading screen (progress 0..1) and let it paint before going on. */
 async function step(label: string, progress: number) {
@@ -63,7 +64,6 @@ function tidyGo() {
 /** Go aboard the room the page was opened for, if its link names one (the address is tidied either way). */
 async function openLink() {
   try {
-    const { linkFrom, replayFrom, profileFrom, showRoomInUrl } = await import('../online/links');
     // (A replay's link plays it back.)
     const replay = replayFrom(location);
     if (replay) return void (await import('../ui/online/replay/openReplay')).openReplay(replay);
@@ -250,10 +250,8 @@ async function start() {
   store.set({ worldReady: true });
   world.stage.refreshSurface();
   performance.mark('load: title');
-  // A room's link (/r/CODE to join, /w/CODE to watch, or the static site's 404 page sending one on
-  // as /?go=): its harbour opens over the title, and a profile's (/u/HANDLE) over the Multiplayer
-  // page. (The online code is fetched only then.)
-  if (!page && (/^\/([rwu]|replay)(\/|$)/.test(location.pathname) || go !== null)) void openLink();
+  // Room, replay and profile links can open directly or be forwarded as /?go= by the 404 page.
+  if (!page && (isOnlineLinkPath(location.pathname) || go !== null)) void openLink();
   // For those who turned notifications on: a tapped one takes this page to its room.
   if ('Notification' in window && Notification.permission === 'granted') void import('../online/notifications').then((m) => m.followNotifications(), () => {});
   // (After the loading chart's dive into the title, which it would only make uneven.)

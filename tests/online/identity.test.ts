@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { cleanName, ensureGuest, forgetIdentity, loadIdentity, loadProfile, sailorName, saveIdentity, saveProfile, type KeyStore } from '../../src/online/identity';
-import { codeInput, linkFrom, normalizeCode, roomPath, spacedCode } from '../../src/online/links';
+import { codeInput, isOnlineLinkPath, linkFrom, normalizeCode, roomPath, spacedCode } from '../../src/online/links';
 import { fetchConfig, socketUrl } from '../../src/online/api';
 import { PROTO, type ServerConfig } from '../../src/net/protocol';
 
@@ -157,6 +157,16 @@ describe('online config', () => {
 });
 
 describe('room links', () => {
+  it('routes direct projector links at startup and preserves projector mode in forwarded links', () => {
+    const path = roomPath('KQ7M4P', 'projector');
+    expect(path).toBe('/p/KQ7M4P');
+    expect(isOnlineLinkPath(path)).toBe(true);
+    expect(linkFrom(new URL(path, 'https://hexplorers.xyz'))).toEqual({ code: 'KQ7M4P', watch: true, projector: true });
+    expect(linkFrom(new URL(`/?go=${encodeURIComponent(path)}`, 'https://hexplorers.xyz'))).toEqual({ code: 'KQ7M4P', watch: true, projector: true });
+    for (const path of ['/r/KQ7M4P', '/w/KQ7M4P', '/u/crew', '/replay/ABCD1234']) expect(isOnlineLinkPath(path)).toBe(true);
+    for (const path of ['/', '/watch', '/projector', '/multi']) expect(isOnlineLinkPath(path)).toBe(false);
+  });
+
   it('reads /r/CODE, /w/CODE, the 404 page’s ?go= and a seat in the fragment', () => {
     expect(linkFrom({ pathname: '/r/KQ7M4P', search: '', hash: '' })).toEqual({ code: 'KQ7M4P', watch: false });
     expect(linkFrom({ pathname: '/w/kq7-m4p', search: '', hash: '' })).toEqual({ code: 'KQ7M4P', watch: true });

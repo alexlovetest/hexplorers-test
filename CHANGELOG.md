@@ -3,6 +3,7 @@
 ## 0.3.0 · En desarrollo
 
 - Primera etapa del modo proyector. El anfitrión puede copiar un enlace público de solo lectura desde la sala. La pantalla usa una sesión invitada independiente y recibe el tablero, los eventos y los resultados públicos mediante la conexión WebSocket existente. [Alcance y decisiones](docs/roadmap.md#4-pantalla-compartida-para-proyector--03)
+- Corregida la apertura directa de `/p/CODE` al cargar la aplicación.
 
 ## 0.2.0 · Piloto local
 
