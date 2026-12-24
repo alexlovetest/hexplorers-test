@@ -1,5 +1,9 @@
 # Historial de cambios
 
+## Sin publicar
+
+- Scripts Bash para compilar, probar, arrancar, consultar y detener Hexplorers en loopback. Reutilizan builds y dependencias, conservan logs completos y mantienen los datos del piloto fuera del checkout.
+
 ## 0.2.0 · Piloto local
 
 La aceptación gráfica y el tag estable siguen pendientes. [Estado y traspaso](PROGRESS.md)
