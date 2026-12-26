@@ -1,20 +1,22 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { directCompanionRoom, setPlayerInterface, usePlayerInterface } from '../../src/app/playerInterface';
-import { companionModal, companionNeedsBoard } from '../../src/game/companion';
+import { CompanionPresentation, companionCanSkipRoads, companionModal, companionNeedsBoard } from '../../src/game/companion';
 import { EMPTY_ROOM, useOnline } from '../../src/online/store';
-import { legalActions } from '../../src/engine';
-import { useUI } from '../../src/game/store';
+import { applyAction, legalActions, legalSettlements, type DevCardType, type GameState } from '../../src/engine';
+import { interactionSpots, useUI } from '../../src/game/store';
 import { RoomClient } from '../../src/online/client';
-import { RemoteHost, type Snap } from '../../src/online/remoteHost';
+import { INFLIGHT_MS, RemoteHost, type Snap } from '../../src/online/remoteHost';
 import { OnlineSession } from '../../src/online/session';
 import { FakeRoom } from './fakeRoom';
 
 vi.mock('../../src/online/client', () => ({ RoomClient: vi.fn() }));
 vi.mock('../../src/app/viewMode', () => ({ resetView: vi.fn() }));
 
-function remoteGame(rolling = false) {
-  const table = new FakeRoom({ seed: 7 });
-  if (rolling) table.host.state = { ...table.state, phase: 'roll', turn: 1, currentPlayer: 0 };
+function remoteGame(prepare?: (state: GameState) => GameState) {
+  const table = new FakeRoom({ seed: 7, layout: prepare ? 'beginner' : 'random' });
+  table.host.state = prepare ? prepare(table.state) : {
+    ...table.state, currentPlayer: 0, firstPlayer: 0, setupOrder: [0, 1, 2, 3, 3, 2, 1, 0],
+  };
   const seat = table.state.currentPlayer;
   const socket = table.connect(seat);
   const snap = socket.outbox.shift() as Snap;
@@ -30,6 +32,25 @@ function remoteGame(rolling = false) {
     clock: table.clock,
   });
   return { host, table, seat, seq: snap.seq, socket };
+}
+
+function activeGame(state: GameState, card?: DevCardType): GameState {
+  return {
+    ...state, phase: 'main', currentPlayer: 0, turn: 1,
+    players: state.players.map((p) => p.id === 0 ? {
+      ...p, hand: { ...p.hand, brick: 6, wood: 6, wool: 6, wheat: 6, ore: 6 },
+      devCards: card ? [{ type: card, boughtTurn: 0 }] : [],
+    } : p),
+  };
+}
+
+function chooseMapDestination(panel: CompanionPresentation) {
+  const { kind, ids } = interactionSpots(useUI.getState().interaction)!;
+  expect(ids.length).toBeGreaterThan(0);
+  panel.select(kind, -1);
+  expect(useUI.getState().boardFocus).toBeNull();
+  panel.select(kind, ids[0]);
+  expect(useUI.getState().boardFocus).toEqual({ kind, id: ids[0] });
 }
 
 function roomClient() {
@@ -152,7 +173,7 @@ describe('companion entry and presentation', () => {
     }
   });
 
-  it('starts without a World, reports seen after commit, and blocks spatial moves', async () => {
+  it('starts without a World and applies setup destinations only on server confirmation', async () => {
     const { session } = await import('../../src/app/session');
     const ensureGraphics = vi.fn(async () => {});
     session.ensureGraphics = ensureGraphics;
@@ -160,7 +181,7 @@ describe('companion entry and presentation', () => {
     await session.join('KQ7M4P');
     try {
       const { room, hooks } = roomClient();
-      const { table, host, seat, seq } = remoteGame();
+      const { table, host, seat, seq, socket } = remoteGame();
       room.host = host;
       hooks.onGame(host);
       expect(ensureGraphics).not.toHaveBeenCalled();
@@ -172,10 +193,25 @@ describe('companion entry and presentation', () => {
 
       useOnline.getState().set({ link: 'open' });
       expect(session.act({ type: 'rollDice' })).toBe('Wait for the latest table update.');
-      session.companion!.presented(host.state);
+      const panel = session.companion!;
+      panel.presented(host.state);
       expect(table.received).toEqual([{ t: 'seen', seq }]);
-      expect(session.act(legalActions(host.state, seat)[0])).toBe('This action needs the board in Full.');
-      expect(table.received).toHaveLength(1);
+      expect(useUI.getState().interaction.kind).toBe('setupSettlement');
+      const initial = host.state;
+      chooseMapDestination(panel);
+      panel.cancelBuild();
+      expect(useUI.getState().interaction.kind).toBe('setupSettlement');
+      panel.confirmPlacement();
+      panel.confirmPlacement();
+      expect(table.received.filter((m) => m.t === 'act')).toHaveLength(1);
+      expect(useUI.getState()).toMatchObject({ view: initial, busy: true });
+      host.receive(socket.outbox.shift()!);
+      expect(useUI.getState()).toMatchObject({ interaction: { kind: 'setupRoad' }, busy: false, boardFocus: null });
+      panel.presented(host.state);
+      chooseMapDestination(panel);
+      panel.confirmPlacement();
+      host.receive(socket.outbox.shift()!);
+      expect(useUI.getState().interaction.kind).toBe('idle');
     } finally {
       session.end();
       session.leaveRoom();
@@ -184,20 +220,140 @@ describe('companion entry and presentation', () => {
   });
 
   it('waits for the resumed view and sends a playable action once', async () => {
-    const { CompanionPresentation } = await import('../../src/game/companion');
-    const { table, host, seat, socket } = remoteGame(true);
+    const { table, host, seat, socket } = remoteGame((state) => ({ ...activeGame(state), phase: 'roll' }));
     const panel = new CompanionPresentation(host, seat);
     useOnline.getState().set({ link: 'open' });
     try {
       panel.presented(host.state);
       expect(panel.act({ type: 'rollDice' }, true)).toBe('Wait for the latest table update.');
       expect(panel.act({ type: 'rollDice' })).toBeNull();
-      expect(panel.act({ type: 'rollDice' })).toBeNull();
+      expect(panel.act({ type: 'rollDice' })).toBe('One moment: your last move is still on its way');
       expect(table.received.filter((m) => m.t === 'act')).toHaveLength(1);
       host.receive(socket.outbox.shift()!);
       expect(host.readyToSubmit).toBe(false);
       panel.presented(host.state);
       expect(host.readyToSubmit).toBe(true);
+    } finally {
+      panel.dispose();
+      host.dispose();
+    }
+  });
+
+  it.each(['road', 'settlement', 'city'] as const)('cancels or confirms a paid %s', (kind) => {
+    const { host, table, seat, socket } = remoteGame((initial) => {
+      const state = activeGame(initial);
+      if (kind !== 'settlement') return state;
+      for (const action of legalActions(state, 0)) {
+        if (action.type !== 'buildRoad') continue;
+        const next = applyAction(state, 0, action);
+        if (next.ok && legalSettlements(next.state, 0).length) return next.state;
+      }
+      throw new Error('The fixture needs a road reaching a legal settlement');
+    });
+    const panel = new CompanionPresentation(host, seat);
+    useOnline.getState().set({ link: 'open' });
+    try {
+      panel.presented(host.state);
+      panel.beginBuild(kind);
+      chooseMapDestination(panel);
+      panel.cancelBuild();
+      expect(useUI.getState()).toMatchObject({ interaction: { kind: 'idle' }, boardFocus: null });
+      expect(table.received.filter((m) => m.t === 'act')).toHaveLength(0);
+      panel.beginBuild(kind);
+      chooseMapDestination(panel);
+      panel.confirmPlacement();
+      expect(useUI.getState().interaction.kind).toBe(kind);
+      host.receive(socket.outbox.shift()!);
+      expect(useUI.getState()).toMatchObject({ interaction: { kind: 'idle' }, busy: false, boardFocus: null });
+      expect(host.state.phase).toBe('main');
+    } finally {
+      panel.dispose();
+      host.dispose();
+    }
+  });
+
+  it.each(['knight', 'roadBuilding'] as const)('opens required destinations after playing %s', (card) => {
+    const { host, seat, socket } = remoteGame((state) => activeGame(state, card));
+    const panel = new CompanionPresentation(host, seat);
+    useOnline.getState().set({ link: 'open' });
+    const receive = () => {
+      host.receive(socket.outbox.shift()!);
+      panel.presented(host.state);
+    };
+    try {
+      panel.presented(host.state);
+      useUI.getState().set({ modal: 'devcards' });
+      expect(panel.act({ type: card === 'knight' ? 'playKnight' : 'playRoadBuilding' })).toBeNull();
+      expect(useUI.getState().interaction.kind).toBe('idle');
+      receive();
+      expect(useUI.getState()).toMatchObject({ modal: null, interaction: { kind: card === 'knight' ? 'robber' : 'road' } });
+      expect(companionCanSkipRoads(host.state, seat)).toBe(false);
+      chooseMapDestination(panel);
+      panel.confirmPlacement();
+      receive();
+      if (card === 'roadBuilding') {
+        expect(useUI.getState().interaction).toMatchObject({ kind: 'road', free: true });
+        expect(host.state.freeRoadsLeft).toBe(1);
+        chooseMapDestination(panel);
+        panel.confirmPlacement();
+        receive();
+        expect(host.state.freeRoadsLeft).toBe(0);
+      }
+      expect(useUI.getState()).toMatchObject({ interaction: { kind: 'idle' }, boardFocus: null });
+    } finally {
+      panel.dispose();
+      host.dispose();
+    }
+  });
+
+  it('allows continuing when a free road has no legal destination', () => {
+    const { host, seat, socket } = remoteGame((initial) => {
+      const state = activeGame(initial);
+      const players = state.players.map((p) => p.id === 0 ? { ...p, roadsLeft: 0 } : p);
+      return { ...state, players, phase: 'roadBuilding', freeRoadsLeft: 1, resumePhase: 'main' };
+    });
+    const panel = new CompanionPresentation(host, seat);
+    useOnline.getState().set({ link: 'open' });
+    try {
+      panel.presented(host.state);
+      expect(useUI.getState().interaction).toMatchObject({ kind: 'road', free: true, spots: [] });
+      expect(companionCanSkipRoads(host.state, seat)).toBe(true);
+      expect(panel.act({ type: 'skipFreeRoads' })).toBeNull();
+      host.receive(socket.outbox.shift()!);
+      expect(useUI.getState().interaction.kind).toBe('idle');
+    } finally {
+      panel.dispose();
+      host.dispose();
+    }
+  });
+
+  it('clears rejected, expired and interrupted selections without applying them locally', () => {
+    const { host, table, seat, socket } = remoteGame();
+    const panel = new CompanionPresentation(host, seat);
+    useOnline.getState().set({ link: 'open' });
+    try {
+      panel.presented(host.state);
+      const initial = host.state;
+      chooseMapDestination(panel);
+      table.refuseNext = 'stale';
+      panel.confirmPlacement();
+      host.receive(socket.outbox.shift()!);
+      expect(useUI.getState()).toMatchObject({ view: initial, busy: false, boardFocus: null, error: 'Too late: the table had moved on' });
+
+      chooseMapDestination(panel);
+      table.refuseNext = 'stale';
+      panel.confirmPlacement();
+      table.clock.advance(INFLIGHT_MS);
+      expect(useUI.getState()).toMatchObject({ view: initial, busy: false, boardFocus: null, error: 'The table hasn’t confirmed your move.' });
+
+      chooseMapDestination(panel);
+      panel.confirmPlacement();
+      host.onReconnect();
+      panel.reconnect();
+      expect(useUI.getState()).toMatchObject({ view: initial, busy: false, boardFocus: null });
+      host.receive(socket.outbox.shift()!); // Late rejection of the expired intent.
+      host.receive(socket.outbox.shift()!); // Confirmed state from the interrupted connection.
+      expect(useUI.getState().interaction.kind).toBe('setupRoad');
     } finally {
       panel.dispose();
       host.dispose();

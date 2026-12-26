@@ -7,7 +7,6 @@ import { useT } from '../i18n';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { COSTS, RESOURCES, cardKinds, devCardsInGame, handLimit, isPairedTurn, publicVictoryPoints, totalVictoryPoints, type GameState, type PlayerId, type Resource } from '../engine';
-import { COMPANION_MAP_REQUIRED } from '../game/companion';
 import { bindHint } from '../game/bindings';
 import { useShallow } from 'zustand/react/shallow';
 import { useUI } from '../game/store';
@@ -316,11 +315,12 @@ export function CompactActions({ companion = false }: { companion?: boolean }) {
   const why = useReasons();
   // Leave a build mode whose cost was just traded or spent away (as the big HUD does).
   useEffect(() => {
+    if (companion) return;
     const k = interaction.kind;
     if (!info || busy || (k !== 'road' && k !== 'settlement' && k !== 'city')) return;
     if (k === 'road' && interaction.free) return;
     if (!info[k]) cancelPlacement();
-  }, [info?.road, info?.settlement, info?.city, busy, interaction]);
+  }, [companion, info?.road, info?.settlement, info?.city, busy, interaction]);
   // The sheets close on a tap elsewhere, on Escape, and when the turn moves on.
   useEffect(() => {
     if (!sheet) return;
@@ -335,13 +335,16 @@ export function CompactActions({ companion = false }: { companion?: boolean }) {
   const extras = useMemo(() => (view ? extraBuilds(view, me) : []), [view, me]);
   if (!view || !info) return null;
   const k = interaction.kind;
-  const placing = k === 'road' || k === 'settlement' || k === 'city' ? k : null;
+  const placing = !companion && (k === 'road' || k === 'settlement' || k === 'city') ? k : null;
   const locked = placing === 'road' && interaction.kind === 'road' && !!interaction.free;
   const myRoll = view.currentPlayer === me && view.phase === 'roll';
   const pairedMine = isPairedTurn(view) && view.currentPlayer === me;
   // Nothing in the sheet can be built: the button goes quiet (it still opens, to say what each lacks).
   const none = !why.build && !!(why.road && why.settlement && why.city && why.dev) && extras.every((b) => b.block);
-  const build = (kind: 'road' | 'settlement' | 'city') => companion ? COMPANION_MAP_REQUIRED : why[kind];
+  const build = (kind: 'road' | 'settlement' | 'city') => {
+    if (companion) session.companion?.beginBuild(kind, session.room?.resyncing);
+    else toggleBuild(kind);
+  };
   const hotkey = (key: 'road' | 'house' | 'town' | 'card') => companion ? '' : bindHint(key, binds);
   const pick = (fn: () => void) => () => {
     setSheet(null);
@@ -363,9 +366,9 @@ export function CompactActions({ companion = false }: { companion?: boolean }) {
           >
             {/* (Each greyed tile says under it what it lacks, there where the finger is.) */}
             <div {...buildsRow(3 + (cardForSale(view) ? 1 : 0) + extras.length)}>
-              <BuildButton label={tr("Road")} hotkey={hotkey('road')} cost={COSTS.road} reason={build('road')} note={companion ? null : buildNote('road')} on={false} onClick={pick(() => toggleBuild('road'))} icon={<Icon name="road" size={34} />} />
-              <BuildButton label={tr("House")} hotkey={hotkey('house')} cost={COSTS.settlement} reason={build('settlement')} note={companion ? null : buildNote('settlement')} on={false} onClick={pick(() => toggleBuild('settlement'))} icon={<Icon name="settlement" size={34} />} />
-              <BuildButton label={tr("Town")} hotkey={hotkey('town')} cost={COSTS.city} reason={build('city')} note={companion ? null : buildNote('city')} on={false} onClick={pick(() => toggleBuild('city'))} icon={<Icon name="city" size={34} />} />
+              <BuildButton label={tr("Road")} hotkey={hotkey('road')} cost={COSTS.road} reason={why.road} note={companion ? null : buildNote('road')} on={false} onClick={pick(() => build('road'))} icon={<Icon name="road" size={34} />} />
+              <BuildButton label={tr("House")} hotkey={hotkey('house')} cost={COSTS.settlement} reason={why.settlement} note={companion ? null : buildNote('settlement')} on={false} onClick={pick(() => build('settlement'))} icon={<Icon name="settlement" size={34} />} />
+              <BuildButton label={tr("Town")} hotkey={hotkey('town')} cost={COSTS.city} reason={why.city} note={companion ? null : buildNote('city')} on={false} onClick={pick(() => build('city'))} icon={<Icon name="city" size={34} />} />
               {cardForSale(view) && <BuildButton label={cardForSale(view) === 'muster' ? 'Muster card' : tr("Dev card")} hotkey={hotkey('card')} cost={COSTS.devCard} reason={why.dev} note={companion ? null : buildNote('dev')} on={false} onClick={pick(buyDevCard)} icon={<Icon name="devcard" size={34} />} />}
               {extras.map((b) => (
                 <ExtraBuildButton key={b.key} b={b} on={false} note onClick={pick(() => toggleExtraBuild(b.key))} />

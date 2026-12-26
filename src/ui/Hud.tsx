@@ -1,6 +1,5 @@
 import { formatMessage, message, translateCopy, useT, type DisplayText, type Language } from '../i18n';
 import { memo, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { COMPANION_MAP_REQUIRED } from '../game/companion';
 import { bindHint, type BindAction } from '../game/bindings';
 import { AnimatePresence, motion, useIsPresent, useReducedMotionConfig } from 'motion/react';
 import { EASE_PROMPT, EXIT, SPRING_UI } from './motion';
@@ -725,8 +724,7 @@ export function devGroups(view: GameState, me: PlayerId, busy: boolean) {
       const fresh = cards.filter((c) => c.boughtTurn >= view.turn && type !== 'victoryPoint').length;
       const ready = cards.length - fresh;
       // Not while a presentation runs: a card just played stays on screen until its animation ends.
-      const spatial = !!session.companion && (type === 'knight' || type === 'roadBuilding');
-      const canPlay = !spatial && !busy && ready > 0 && playable.has(type) && !(type === 'roadBuilding' && legalRoads(view, me).length === 0);
+      const canPlay = !busy && ready > 0 && playable.has(type) && !(type === 'roadBuilding' && legalRoads(view, me).length === 0);
       return { type, count: cards.length, fresh, ready, canPlay };
     })
     .filter((g) => g.count > 0);
@@ -735,7 +733,6 @@ export function devGroups(view: GameState, me: PlayerId, busy: boolean) {
 /** Why a group of development cards can't be played now (null when it can). */
 export function devReason(view: GameState, me: PlayerId, busy: boolean, g: ReturnType<typeof devGroups>[number]) {
   if (g.canPlay) return null;
-  if (session.companion && (g.type === 'knight' || g.type === 'roadBuilding')) return COMPANION_MAP_REQUIRED;
   if (g.type === 'victoryPoint') return 'Counts by itself at the end: no need to play it';
   if (g.ready === 0) return 'Bought this turn: playable from your next turn';
   if (view.currentPlayer !== me) return 'Playable on your turn';

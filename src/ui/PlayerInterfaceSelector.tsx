@@ -21,7 +21,7 @@ export function PlayerInterfaceSelector({ expansions = false }: { expansions?: b
       </div>
       <p>{tr(expansions
         ? 'This game uses expansions and opens in Full.'
-        : 'Companion preview for the base game. Board actions require Full.')}</p>
+        : 'In the base game, Companion opens a 2D map when a move needs it.')}</p>
     </div>
   );
 }

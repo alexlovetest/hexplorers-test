@@ -141,7 +141,9 @@ class Session {
       if (this.host === host) this.presenter?.updateInteraction(host.state);
     },
     onReconnect: (host) => {
-      if (this.host === host) this.presenter?.onReconnect();
+      if (this.host !== host) return;
+      this.presenter?.onReconnect();
+      this.companion?.reconnect();
     },
     onClosed: (room, why) => void this.onlineClosed(room, why),
     onLeave: (host) => this.stopOnlineOpening(host),

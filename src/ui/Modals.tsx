@@ -1201,7 +1201,7 @@ function DevCardsModal() {
                   aria-label={tr.format('playDevelopment', { card: tr.copy(DEV_NAMES[g.type]), description: tr.copy(DEV_TEXT[g.type]) })}
                   onClick={() => {
                     // Its own dialog (Invention, Hoarder) replaces this one; the others play straight away.
-                    if (g.type !== 'invention' && g.type !== 'monopoly') close();
+                    if (g.type !== 'invention' && g.type !== 'monopoly' && !session.companion) close();
                     playDev(g.type);
                   }}
                 >
