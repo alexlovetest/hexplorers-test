@@ -1,0 +1,254 @@
+.player-interface {
+  display: grid;
+  justify-items: start;
+  gap: 6px;
+  margin-block: 4px;
+}
+
+.harbour .player-interface {
+  margin-block: 12px;
+  padding: 12px;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--r-md);
+}
+
+.player-interface .seg button {
+  min-height: 44px;
+  padding-inline: 14px;
+}
+
+.player-interface p {
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 0.875rem;
+  line-height: 1.35;
+}
+
+.companion-harbour,
+.companion-screen {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse at 45% 0%, #2c5770, #172e40 63%, #142638);
+}
+
+.companion-screen {
+  pointer-events: auto;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.companion-panel {
+  display: grid;
+  gap: 12px;
+  max-width: 520px;
+  margin-inline: auto;
+  padding: max(14px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right))
+    max(16px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+}
+
+.companion-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  color: #fbf1dd;
+}
+
+.companion-brand {
+  font-family: var(--font-display);
+  color: #f6d79b;
+  font-size: 1rem;
+}
+
+.companion-header h1 {
+  margin: 0;
+  font: 750 clamp(1.45rem, 6vw, 2rem)/1.04 var(--font-display);
+}
+
+.companion-code {
+  margin-inline-start: auto;
+  letter-spacing: 0.12em;
+  font-variant-numeric: tabular-nums;
+  font-size: 0.8rem;
+}
+
+.companion-header .ghost,
+.companion-notice .ghost {
+  color: #fff6e6;
+  background: #24475d;
+  border: 1px solid #7592a0;
+}
+
+.companion-panel .btn {
+  min-height: 44px;
+}
+
+.companion-status,
+.companion-hand,
+.companion-actions {
+  padding: 12px;
+  min-width: 0;
+  border-radius: var(--r-md);
+}
+
+.companion-status {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+}
+
+.companion-turn {
+  display: grid;
+  flex: 1 1 140px;
+  gap: 3px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.companion-turn strong {
+  font: 750 1.15rem/1.15 var(--font-display);
+}
+
+.companion-turn > span {
+  color: var(--ink-soft);
+  font-size: 0.875rem;
+}
+
+.companion-dice {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.companion-status .paused-pill {
+  position: static;
+  translate: none;
+}
+
+.companion-notice {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  padding: 8px 10px;
+  border: 1px solid #68818e;
+  border-radius: var(--r-md);
+  color: #fff3df;
+  background: #1a3546;
+}
+
+.companion-notice p {
+  margin: 0;
+  font-size: 0.875rem;
+  line-height: 1.35;
+}
+
+.companion-notice .btn {
+  white-space: normal;
+  max-width: 126px;
+}
+
+.companion-panel h2 {
+  margin: 0 0 8px;
+  font: 750 1.05rem/1.25 var(--font-display);
+}
+
+.companion-section-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-block-end: 8px;
+}
+
+.companion-section-head h2 {
+  margin: 0;
+}
+
+.companion-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 65%;
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+
+.companion-name .face {
+  flex: none;
+  width: 26px;
+  height: 26px;
+}
+
+.companion-hand .hand-chips {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  padding: 0;
+  mask-image: none;
+}
+
+.companion-hand .hand-chips .hchip {
+  min-width: 0;
+  min-height: 46px;
+  gap: 2px;
+  padding-inline: 2px;
+}
+
+.companion-hand .hchip img,
+.companion-hand .hchip .ui-icon {
+  width: clamp(15px, 5vw, 25px);
+  height: auto;
+}
+
+.companion-hand .hand-chips .hchip.empty {
+  opacity: 0.85;
+}
+
+.companion-hand .hand-chips .hchip.empty .n {
+  display: inline;
+}
+
+.companion-actions .cactions {
+  display: grid;
+  gap: 10px;
+}
+
+.companion-costs .row.builds {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.companion-costs .build-btn {
+  min-width: 0;
+  min-height: 74px;
+  padding-inline: 2px;
+}
+
+.companion-costs .build-btn .lbl {
+  white-space: normal;
+  text-align: center;
+}
+
+.companion-costs .build-btn .cost {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.companion-costs .cost img {
+  width: clamp(10px, 3.2vw, 16px);
+}
+
+.companion-offers:empty {
+  display: none;
+}
+
+.companion-screen .errorbar {
+  top: auto;
+  bottom: max(12px, env(safe-area-inset-bottom));
+  width: max-content;
+  max-width: calc(100% - 24px);
+}

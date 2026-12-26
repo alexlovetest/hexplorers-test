@@ -81,22 +81,12 @@ async function openLink() {
   }
 }
 
-export async function bootstrap() {
-  try {
-    await start();
-  } catch (e) {
-    console.error('could not start', e);
-    const { loading } = useUI.getState();
-    useUI.getState().set({ loading: { ...loading, error: e instanceof Error ? e.message : String(e) } });
-  }
-}
-
-async function start() {
+export async function bootstrap({ navigate = true } = {}) {
   const canvas = document.getElementById('scene') as HTMLCanvasElement;
   // (The GPU device is asked for at once: it is on its way while the rest starts.)
   void probeGpu();
   const params = new URLSearchParams(location.search);
-  if (!arrival.watch && !params.has('watch') && !params.has('autostart')) {
+  if (navigate && !arrival.watch && !params.has('watch') && !params.has('autostart')) {
     try {
       if (linkFrom(location)?.projector) session.switchPresentation(true);
     } catch {
@@ -258,7 +248,7 @@ async function start() {
   world.stage.refreshSurface();
   performance.mark('load: title');
   // Room, replay and profile links can open directly or be forwarded as /?go= by the 404 page.
-  if (!page && (isOnlineLinkPath(location.pathname) || go !== null)) void openLink();
+  if (navigate && !page && (isOnlineLinkPath(location.pathname) || go !== null)) void openLink();
   // For those who turned notifications on: a tapped one takes this page to its room.
   if ('Notification' in window && Notification.permission === 'granted') void import('../online/notifications').then((m) => m.followNotifications(), () => {});
   // (After the loading chart's dive into the title, which it would only make uneven.)

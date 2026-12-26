@@ -123,6 +123,8 @@ export class RoomClient {
   private seatToken: string | undefined;
   /** The next batch after a resume's welcome is what was missed: it is shown quickly. */
   private resumed = false;
+  /** A resumed connection receives any missing state before its first room update. */
+  resyncing = false;
   private triedNewGuest = false;
   private welcomed = false;
   private left = false;
@@ -201,6 +203,7 @@ export class RoomClient {
     this.conn = new Connection({
       url: socketUrl(this.code),
       hello: () => {
+        this.resyncing = !!this.host;
         const resume = this.host?.resumeInfo() ?? null;
         this.resumed = !!resume;
         return { t: 'hello', proto: PROTO, build: BUILD, token: this.token, ...(resume && { last: resume.last, hash: resume.hash }), ...(this.watch && { watch: this.projector ? 'projector' : true }), ...(this.seatToken && { seat: this.seatToken }) };
@@ -252,6 +255,7 @@ export class RoomClient {
         return;
       }
       case 'room':
+        this.resyncing = false;
         st.set({ room: m.room });
         this.roomChanged(m.room);
         return;

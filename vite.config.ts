@@ -59,7 +59,7 @@ export default defineConfig(({ isSsrBuild }) => ({
         // chunks, which imported the libraries back, and in that cycle the page stopped before the
         // loading screen. (three.js imports nothing, so its chunk can't close a cycle.)
         codeSplitting: {
-          groups: [{ name: 'three', test: /node_modules[\\/]three[\\/]/ }],
+          groups: [{ name: 'three', test: /node_modules[\\/]three[\\/](build|examples)[\\/]/ }],
         },
       },
     },

@@ -7,7 +7,6 @@
 // software-rendered devices on Low; Settings can pick another, and Auto never changes it by itself.
 
 import type { Quality } from '../render/core/stage';
-import { probeGpu, probedAdapter } from '../render/core/gpuProbe';
 import { preferenceKey } from './presentationStorage';
 
 const PRESETS: readonly Quality[] = ['low', 'medium', 'high', 'ultra'];
@@ -60,26 +59,7 @@ export function rememberFloor(k: number) {
 
 /** A starting preset from what the browser reports about the device. */
 export async function deviceQuality(): Promise<Quality> {
-  const nav = navigator as Navigator & { deviceMemory?: number };
-  // Without WebGPU three falls back to WebGL2 (no wave simulation or lamp light): keep it light.
-  // (As without a WebGPU that would run the game: see gpuProbe.ts.)
-  if (!nav.gpu || !(await probeGpu())) return 'low';
-  let adapter: GPUAdapter | null = probedAdapter();
-  if (!adapter) {
-    try {
-      adapter = await nav.gpu.requestAdapter({ powerPreference: 'high-performance' });
-    } catch {
-      /* none available */
-    }
-  }
-  // A software adapter renders on the CPU. (Said by its info now; Chrome deprecated the adapter's own flag.)
-  const soft = adapter as (GPUAdapter & { isFallbackAdapter?: boolean; info?: { isFallbackAdapter?: boolean } }) | null;
-  if (!soft || (soft.info?.isFallbackAdapter ?? soft.isFallbackAdapter)) return 'low';
-  // Phones: a coarse pointer on a small screen.
-  if (matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 820) return 'low';
-  // (Chrome reports memory in steps up to 8 GB; other browsers don't report it.)
-  if ((nav.deviceMemory ?? 8) <= 4 || (navigator.hardwareConcurrency ?? 8) <= 4) return 'low';
-  return 'medium';
+  return (await import('../render/core/gpuProbe')).detectDeviceQuality();
 }
 
 /** The next preset down, or null at the bottom. */

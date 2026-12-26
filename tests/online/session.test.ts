@@ -1,4 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { directCompanionRoom, setPlayerInterface, usePlayerInterface } from '../../src/app/playerInterface';
+import { companionModal, companionNeedsBoard } from '../../src/game/companion';
+import { EMPTY_ROOM, useOnline } from '../../src/online/store';
 import { legalActions } from '../../src/engine';
 import { useUI } from '../../src/game/store';
 import { RoomClient } from '../../src/online/client';
@@ -9,8 +12,9 @@ import { FakeRoom } from './fakeRoom';
 vi.mock('../../src/online/client', () => ({ RoomClient: vi.fn() }));
 vi.mock('../../src/app/viewMode', () => ({ resetView: vi.fn() }));
 
-function remoteGame() {
+function remoteGame(rolling = false) {
   const table = new FakeRoom({ seed: 7 });
+  if (rolling) table.host.state = { ...table.state, phase: 'roll', turn: 1, currentPlayer: 0 };
   const seat = table.state.currentPlayer;
   const socket = table.connect(seat);
   const snap = socket.outbox.shift() as Snap;
@@ -25,7 +29,7 @@ function remoteGame() {
     resync: vi.fn(),
     clock: table.clock,
   });
-  return { host, table, seat, seq: snap.seq };
+  return { host, table, seat, seq: snap.seq, socket };
 }
 
 function roomClient() {
@@ -51,7 +55,11 @@ beforeEach(() => {
   });
 });
 
-afterEach(() => useUI.setState(useUI.getInitialState(), true));
+afterEach(() => {
+  useUI.setState(useUI.getInitialState(), true);
+  useOnline.getState().set(EMPTY_ROOM);
+  setPlayerInterface('full');
+});
 
 describe('online session and presentation lifecycle', () => {
   it('leaves presentation acknowledgements to the presenter and preserves the host on reconnect', async () => {
@@ -129,5 +137,80 @@ describe('online session and presentation lifecycle', () => {
     session.leaveRoom();
     expect(dispose).toHaveBeenCalledTimes(1);
     expect(session.room).toBeNull();
+  });
+});
+
+describe('companion entry and presentation', () => {
+  it('defaults to Full and uses direct entry only for Companion player links', () => {
+    expect(usePlayerInterface.getState().mode).toBe('full');
+    const loc = (url: string) => new URL(url, 'https://game.example');
+    expect(directCompanionRoom(loc('/r/KQ7M4P'), 'full')).toBeNull();
+    expect(directCompanionRoom(loc('/r/KQ7M4P'), 'companion')).toEqual({ code: 'KQ7M4P', watch: false });
+    expect(directCompanionRoom(loc('/?go=/r/KQ7M4P#seat=abcdef123'), 'companion')?.seat).toBe('abcdef123');
+    for (const path of ['/p/KQ7M4P', '/w/KQ7M4P', '/r/%77%', '/r/KQ7M4P?autostart', '/r/KQ7M4P?watch']) {
+      expect(directCompanionRoom(loc(path), 'companion')).toBeNull();
+    }
+  });
+
+  it('starts without a World, reports seen after commit, and blocks spatial moves', async () => {
+    const { session } = await import('../../src/app/session');
+    const ensureGraphics = vi.fn(async () => {});
+    session.ensureGraphics = ensureGraphics;
+    setPlayerInterface('companion');
+    await session.join('KQ7M4P');
+    try {
+      const { room, hooks } = roomClient();
+      const { table, host, seat, seq } = remoteGame();
+      room.host = host;
+      hooks.onGame(host);
+      expect(ensureGraphics).not.toHaveBeenCalled();
+      expect(session.world).toBeNull();
+      expect(session.presenter).toBeNull();
+      expect(useUI.getState()).toMatchObject({ screen: 'companion', view: host.state, me: seat });
+      expect(companionNeedsBoard(host.state, seat)).toBe(true);
+      expect(table.received).toEqual([]);
+
+      useOnline.getState().set({ link: 'open' });
+      expect(session.act({ type: 'rollDice' })).toBe('Wait for the latest table update.');
+      session.companion!.presented(host.state);
+      expect(table.received).toEqual([{ t: 'seen', seq }]);
+      expect(session.act(legalActions(host.state, seat)[0])).toBe('This action needs the board in Full.');
+      expect(table.received).toHaveLength(1);
+    } finally {
+      session.end();
+      session.leaveRoom();
+      session.ensureGraphics = null;
+    }
+  });
+
+  it('waits for the resumed view and sends a playable action once', async () => {
+    const { CompanionPresentation } = await import('../../src/game/companion');
+    const { table, host, seat, socket } = remoteGame(true);
+    const panel = new CompanionPresentation(host, seat);
+    useOnline.getState().set({ link: 'open' });
+    try {
+      panel.presented(host.state);
+      expect(panel.act({ type: 'rollDice' }, true)).toBe('Wait for the latest table update.');
+      expect(panel.act({ type: 'rollDice' })).toBeNull();
+      expect(panel.act({ type: 'rollDice' })).toBeNull();
+      expect(table.received.filter((m) => m.t === 'act')).toHaveLength(1);
+      host.receive(socket.outbox.shift()!);
+      expect(host.readyToSubmit).toBe(false);
+      panel.presented(host.state);
+      expect(host.readyToSubmit).toBe(true);
+    } finally {
+      panel.dispose();
+      host.dispose();
+    }
+  });
+
+  it('prompts an owed discard off-turn and drops dialogs that no longer apply', () => {
+    const { host, seat } = remoteGame();
+    const otherSeat = (seat + 1) % host.state.players.length;
+    const view = { ...host.state, currentPlayer: otherSeat, phase: 'discard' as const, pendingDiscards: { [seat]: 4 } };
+    expect(companionModal(view, seat, 'devcards')).toBe('discard');
+    expect(companionModal({ ...view, pendingDiscards: {} }, seat, 'discard')).toBeNull();
+    expect(companionModal({ ...view, phase: 'main', trade: null }, seat, 'counter')).toBeNull();
+    expect(companionModal({ ...view, phase: 'main' }, seat, 'bank')).toBeNull();
   });
 });

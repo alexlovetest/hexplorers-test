@@ -4,10 +4,11 @@ import { AnimatePresence, motion, useIsPresent, useReducedMotionConfig } from 'm
 import { SPRING_MORPH, SPRING_PANEL } from './motion';
 import { showError, useUI } from '../game/store';
 import { session, type NewGameConfig } from '../app/session';
-import { ActionBar, Banners, ErrorBar, HandArea, HintBar, PausedPill, PlayerPanels, ProjectorBoardControls, ResetViewButton, TopRight } from './Hud';
+import { ActionBar, Banners, ErrorBar, HandArea, HintBar, PausedPill, PlayerPanels, TopRight } from './Hud';
 import { CompactActions, CompactBar, CompactStatus, HandChips, PlaceConfirm, PlayerChips } from './Compact';
 import { isTouch, useCompact } from './useCompact';
 import { FlatBoard, ViewToggle } from './FlatBoard';
+import { ProjectorBoardControls, ResetViewButton } from './BoardControls';
 import { DiceOverlay, RollIndicator } from './Dice';
 import { FlightLayer } from './Flights';
 import { IncomingOffer, Modals, OutgoingOffer, ResultsReturn, preloadDialogs } from './Modals';
@@ -20,7 +21,7 @@ import { ModuleControls } from './ModuleControls';
 import { DecisionStack, LedgerButton, LedgerSheet, ModuleDecisions, ModuleNews } from './modules/Ledger';
 import { PickBar } from './modules/PickBar';
 import { AlmanacChip } from './modules/Almanac';
-import { PLAYER_PALETTE, PRESET_COLORS } from '../render/board/pieces';
+import { PLAYER_PALETTE, PRESET_COLORS } from '../render/board/palette';
 import { AVATAR_CHOICES, AvatarFace, SailingAs } from './Avatar';
 import type { PlayerColor, PlayerCount } from '../engine';
 import type { RoomSettings } from '../net/protocol';
@@ -250,8 +251,8 @@ export function App() {
       {screen === 'game' && !compact && (
         <main className={`ui-layer${projector ? ' projector' : ''}`} inert={modalOpen} ref={layer} data-held={hudHeld || undefined}>
           <TurnAura />
-          <ErrorBoundary name="players"><PlayerPanels /></ErrorBoundary>
-          <ErrorBoundary name="topright"><TopRight /></ErrorBoundary>
+          <ErrorBoundary name="players"><PlayerPanels viewToggle={<ViewToggle />} /></ErrorBoundary>
+          <ErrorBoundary name="topright"><TopRight boardControls={<ProjectorBoardControls />} resetView={<ResetViewButton />} /></ErrorBoundary>
           {/* The prompt and the roll: placed apart in the parchment look; one status bar in Sea Glass (styles/glass.css). */}
           <div className="status-bar" data-hud-obstacle="status">
             <ErrorBoundary name="hint">{hint}</ErrorBoundary>

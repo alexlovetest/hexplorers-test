@@ -7,11 +7,12 @@ import { useT } from '../i18n';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { COSTS, RESOURCES, cardKinds, devCardsInGame, handLimit, isPairedTurn, publicVictoryPoints, totalVictoryPoints, type GameState, type PlayerId, type Resource } from '../engine';
+import { COMPANION_MAP_REQUIRED } from '../game/companion';
 import { bindHint } from '../game/bindings';
 import { useShallow } from 'zustand/react/shallow';
 import { useUI } from '../game/store';
 import { session } from '../app/session';
-import { PLAYER_PALETTE } from '../render/board/pieces';
+import { PLAYER_PALETTE } from '../render/board/palette';
 import { CARD_ICON, CARD_NAMES, CARD_TINT, asset } from '../game/names';
 import { tokensOf } from '../game/holdings';
 import { availability, buyDevCard, cancelPlacement, cardForSale, endTurn, openModal, rollDice, toggleBuild, toggleExtraBuild, tradeFromHand, undoLast } from '../game/commands';
@@ -288,7 +289,7 @@ export function HandChips() {
           type="button"
           className={`hchip cards${cards === 0 ? ' empty' : ''}${playable ? ' playable' : ''}`}
           onClick={() => set({ modal: 'devcards' })}
-          aria-label={`Development cards: ${cards}${playable ? ', one can be played' : ''}. Show them`}
+          aria-label={`${tr('Development cards')} · ${cards}${playable ? ` · ${tr('A card can be played')}` : ''}`}
         >
           <Icon name="devcard" size={22} />
           <span className="n">
@@ -301,7 +302,7 @@ export function HandChips() {
 }
 
 /** Build, Trade and the turn's main button (Roll, then End turn); Undo while it applies. */
-export function CompactActions() {
+export function CompactActions({ companion = false }: { companion?: boolean }) {
   const tr = useT();
   const view = useUI((s) => s.view);
   const me = useUI((s) => s.me);
@@ -340,6 +341,8 @@ export function CompactActions() {
   const pairedMine = isPairedTurn(view) && view.currentPlayer === me;
   // Nothing in the sheet can be built: the button goes quiet (it still opens, to say what each lacks).
   const none = !why.build && !!(why.road && why.settlement && why.city && why.dev) && extras.every((b) => b.block);
+  const build = (kind: 'road' | 'settlement' | 'city') => companion ? COMPANION_MAP_REQUIRED : why[kind];
+  const hotkey = (key: 'road' | 'house' | 'town' | 'card') => companion ? '' : bindHint(key, binds);
   const pick = (fn: () => void) => () => {
     setSheet(null);
     fn();
@@ -347,10 +350,10 @@ export function CompactActions() {
   return (
     <div className="cactions" ref={ref}>
       <AnimatePresence>
-        {sheet && (
+        {(companion || sheet) && (
           <motion.div
-            key={sheet}
-            className="dock-pop parchment"
+            key={companion ? 'costs' : sheet}
+            className={companion ? 'companion-costs' : 'dock-pop parchment'}
             role="group"
             aria-label={tr("Build")}
             initial={{ opacity: 0, y: 10 }}
@@ -360,10 +363,10 @@ export function CompactActions() {
           >
             {/* (Each greyed tile says under it what it lacks, there where the finger is.) */}
             <div {...buildsRow(3 + (cardForSale(view) ? 1 : 0) + extras.length)}>
-              <BuildButton label={tr("Road")} hotkey={bindHint('road', binds)} cost={COSTS.road} reason={why.road} note={buildNote('road')} on={false} onClick={pick(() => toggleBuild('road'))} icon={<Icon name="road" size={34} />} />
-              <BuildButton label={tr("House")} hotkey={bindHint('house', binds)} cost={COSTS.settlement} reason={why.settlement} note={buildNote('settlement')} on={false} onClick={pick(() => toggleBuild('settlement'))} icon={<Icon name="settlement" size={34} />} />
-              <BuildButton label={tr("Town")} hotkey={bindHint('town', binds)} cost={COSTS.city} reason={why.city} note={buildNote('city')} on={false} onClick={pick(() => toggleBuild('city'))} icon={<Icon name="city" size={34} />} />
-              {cardForSale(view) && <BuildButton label={cardForSale(view) === 'muster' ? 'Muster card' : tr("Dev card")} hotkey={bindHint('card', binds)} cost={COSTS.devCard} reason={why.dev} note={buildNote('dev')} on={false} onClick={pick(buyDevCard)} icon={<Icon name="devcard" size={34} />} />}
+              <BuildButton label={tr("Road")} hotkey={hotkey('road')} cost={COSTS.road} reason={build('road')} note={companion ? null : buildNote('road')} on={false} onClick={pick(() => toggleBuild('road'))} icon={<Icon name="road" size={34} />} />
+              <BuildButton label={tr("House")} hotkey={hotkey('house')} cost={COSTS.settlement} reason={build('settlement')} note={companion ? null : buildNote('settlement')} on={false} onClick={pick(() => toggleBuild('settlement'))} icon={<Icon name="settlement" size={34} />} />
+              <BuildButton label={tr("Town")} hotkey={hotkey('town')} cost={COSTS.city} reason={build('city')} note={companion ? null : buildNote('city')} on={false} onClick={pick(() => toggleBuild('city'))} icon={<Icon name="city" size={34} />} />
+              {cardForSale(view) && <BuildButton label={cardForSale(view) === 'muster' ? 'Muster card' : tr("Dev card")} hotkey={hotkey('card')} cost={COSTS.devCard} reason={why.dev} note={companion ? null : buildNote('dev')} on={false} onClick={pick(buyDevCard)} icon={<Icon name="devcard" size={34} />} />}
               {extras.map((b) => (
                 <ExtraBuildButton key={b.key} b={b} on={false} note onClick={pick(() => toggleExtraBuild(b.key))} />
               ))}
@@ -384,7 +387,7 @@ export function CompactActions() {
         </div>
       ) : (
         <div className="crow">
-          <ReasonButton
+          {!companion && <ReasonButton
             className={`btn ghost cbtn${sheet === 'build' ? ' on' : ''}${none ? ' quiet' : ''}`}
             reason={why.build}
             aria-expanded={sheet === 'build'}
@@ -392,12 +395,12 @@ export function CompactActions() {
             onClick={() => setSheet(sheet === 'build' ? null : 'build')}
           >
             <Icon name="settlement" size={22} /> {tr("Build")}
-          </ReasonButton>
+          </ReasonButton>}
           {/* (Straight to the trade dialog: its tabs are the players and the supply.) */}
           <ReasonButton className="btn ghost cbtn" reason={why.trade && why.bank} onClick={() => (setSheet(null), openModal(why.trade ? 'bank' : 'trade'))}>
             <Icon name="trade" size={22} /> {pairedMine ? tr("Supply") : tr("Trade")}
           </ReasonButton>
-          {info.undo && (
+          {!companion && info.undo && (
             <button className="btn ghost cbtn undo" onClick={undoLast} aria-label={tr("Take back your last move")}>
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
                 <path d="M9 14 4 9l5-5" />

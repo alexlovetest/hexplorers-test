@@ -7,7 +7,7 @@ import { createPortal } from 'react-dom';
 import { motion } from 'motion/react';
 import { sfx } from '../../../audio/sfx';
 import type { PlayerColor } from '../../../engine';
-import { PLAYER_PALETTE } from '../../../render/board/pieces';
+import { PLAYER_PALETTE } from '../../../render/board/palette';
 import { AvatarFace } from '../../Avatar';
 import './account.css';
 

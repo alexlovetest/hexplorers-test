@@ -1,5 +1,10 @@
 # Historial de cambios
 
+## 0.4.0 · En desarrollo
+
+- Refactorizada la sesión de sala para compartir la conexión y el estado filtrado por asiento. El usuario confirmó visualmente Completo 2D, Completo 3D y proyector tras la refactorización.
+- Añadida la vista previa de Compañero para el juego base, con preferencia local, entrada directa sin GPU y panel móvil bilingüe de mano, turno, costes y comercio. Las acciones de tablero requieren Completo. [Progreso y validación](PROGRESS.md)
+
 ## 0.3.0 · Modo proyector
 
 Entrega local en `feature/projector-mode`. El usuario confirmó el acceso directo, la sala de espera, el tablero público y los controles de presentación en escritorio. [Cierre y validación](docs/releases/v0.3.0.md)

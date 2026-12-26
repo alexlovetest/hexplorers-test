@@ -11,7 +11,7 @@ import type { PlayerColor } from '../../engine';
 import type { ServerConfig } from '../../net/protocol';
 import { forgetIdentity, loadIdentity } from '../../online/identity';
 import { fetchConfig, revokeLocalGuest } from '../../online/api';
-import { PLAYER_PALETTE, PRESET_COLORS } from '../../render/board/pieces';
+import { PLAYER_PALETTE, PRESET_COLORS } from '../../render/board/palette';
 import { AVATAR_CHOICES, AvatarFace, avatarName } from '../Avatar';
 import '../../styles/online.css';
 

@@ -8,7 +8,7 @@ import { seenHex } from '../game/hexView';
 import type { HoverInfo } from '../app/input';
 import { ResIcon } from './Cards';
 import { SeatMark } from './SeatMark';
-import { PLAYER_PALETTE } from '../render/board/pieces';
+import { PLAYER_PALETTE } from '../render/board/palette';
 import { playersOn } from './advice';
 
 /** Where the pointer last was over the board, and how to move the tooltip there (see Floating). */

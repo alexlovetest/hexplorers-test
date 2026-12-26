@@ -6,7 +6,7 @@ import type { Action, GameState, PlayerId } from '../../engine';
 import { mainHint, useUI, type Interaction, type Settings } from '../../game/store';
 import { session } from '../../app/session';
 import { spotOf, stagedAsk, stagedStep, stagesOf, type SpotKind } from '../../game/moduleActions';
-import { PLAYER_PALETTE } from '../../render/board/pieces';
+import { PLAYER_PALETTE } from '../../render/board/palette';
 import { sfx } from '../../audio/sfx';
 import { SeatMark } from '../SeatMark';
 import { explain } from '../why';

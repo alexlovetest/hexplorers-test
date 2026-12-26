@@ -24,12 +24,13 @@ import { projectorUrl, roomUrl, spacedCode } from '../../online/links';
 import { useUI } from '../../game/store';
 import { amHost, mySeat, useOnline } from '../../online/store';
 import { QUICK_WORDS } from '../../online/words';
-import { PLAYER_PALETTE, PRESET_COLORS } from '../../render/board/pieces';
+import { PLAYER_PALETTE, PRESET_COLORS } from '../../render/board/palette';
 import { AVATAR_CHOICES, AvatarFace, avatarName } from '../Avatar';
 import { LineIcon, type LineIconName } from '../LineIcons';
 import { Morph } from '../Morph';
 import { QrCard, RoomQr } from './QrCard';
 import { LinkPill } from './Overlays';
+import { PlayerInterfaceSelector } from '../PlayerInterfaceSelector';
 import { ProjectorControls } from '../ProjectorControls';
 import { SeatStanding } from './ratings/TierBadge';
 import '../../styles/online.css';
@@ -287,6 +288,7 @@ export default function Harbour() {
             </section>
           </div>
           {/* (Just above Ready and Set sail, which stay in reach however long the card: a refusal is seen where it was asked.) */}
+          {!watch && !playing && <PlayerInterfaceSelector expansions={room.settings.modules.length > 0} />}
           <Notices />
           <HarbourBar seats={seats} settings={room.settings} hostName={seats.find((s) => s.kind === 'human' && (room.host === s.user || room.host === String(s.seat)))?.name ?? null} hosting={hosting} playing={playing} watch={watch} />
         </>,

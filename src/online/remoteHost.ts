@@ -442,6 +442,11 @@ export class RemoteHost implements GameHost {
     if (this.started && !this.disposed) this.reportSeen();
   }
 
+  /** The panel can act once the newest received view has been committed. */
+  get readyToSubmit() {
+    return this.started && !this.desynced && this.presentedSeq === this.seq && this.shownSeq === this.seq && !this.held.length;
+  }
+
   /** A move is on its way and unanswered. */
   get sending() {
     return this.inflight !== null;

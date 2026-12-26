@@ -4,22 +4,13 @@ import { useShallow } from 'zustand/react/shallow';
 import { Morph } from './Morph';
 import { speedOf, useUI } from '../game/store';
 import { session } from '../app/session';
-import { PLAYER_PALETTE } from '../render/board/pieces';
+import { PLAYER_PALETTE } from '../render/board/palette';
 import { EVENT_INK, EVENT_NAME, EVENT_PATH, VALUE_EVENT } from '../render/fx/eventDie';
 import type { EventFace } from '../engine/modules/guilds/types';
 import { THROW_TIME } from '../render/fx/dice3d';
 import { useT } from '../i18n';
+import { PIPS } from '../game/dice';
 import { projectorSnapshotRoll } from '../game/projector';
-
-/** Pips on a 3×3 grid (column, row) for each face. */
-export const PIPS: Record<number, [number, number][]> = {
-  1: [[1, 1]],
-  2: [[0, 0], [2, 2]],
-  3: [[0, 0], [1, 1], [2, 2]],
-  4: [[0, 0], [2, 0], [0, 2], [2, 2]],
-  5: [[0, 0], [2, 0], [1, 1], [0, 2], [2, 2]],
-  6: [[0, 0], [2, 0], [0, 1], [2, 1], [0, 2], [2, 2]],
-};
 
 /** Whether a screen point is under the HUD (its panels, not the see-through layer itself). */
 const underHud = (x: number, y: number) => document.elementsFromPoint(x, y).some((el) => el.closest('.ui-layer > *') !== null);

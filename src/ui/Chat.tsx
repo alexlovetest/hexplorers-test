@@ -3,7 +3,7 @@ import { AnimatePresence, motion, useReducedMotionConfig } from 'motion/react';
 import { useUI, type ChatLine } from '../game/store';
 import { hasResources, isPairedTurn, mightHold } from '../engine';
 import { session } from '../app/session';
-import { PLAYER_PALETTE } from '../render/board/pieces';
+import { PLAYER_PALETTE } from '../render/board/palette';
 import { sfx } from '../audio/sfx';
 import { AvatarFace } from './Avatar';
 import { useSeats } from './hooks';

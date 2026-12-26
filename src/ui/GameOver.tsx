@@ -8,7 +8,7 @@ import { victoryBreakdown } from '../engine';
 import { pointParts, signed } from '../game/points';
 import { showError, useUI } from '../game/store';
 import { session } from '../app/session';
-import { PLAYER_PALETTE } from '../render/board/pieces';
+import { PLAYER_PALETTE } from '../render/board/palette';
 import { Icon } from './Cards';
 import { SeatMark } from './SeatMark';
 import { Morph } from './Morph';

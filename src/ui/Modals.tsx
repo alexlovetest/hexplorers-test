@@ -25,10 +25,9 @@ import { emptyCounts, showError, useUI } from '../game/store';
 import { bindHint } from '../game/bindings';
 import { isTouch } from './useCompact';
 import { session } from '../app/session';
-import { resetCurrentView } from '../app/viewMode';
 import { DEV_NAMES, DEV_TEXT, CARD_ICON, CARD_NAMES, asset } from '../game/names';
 import { AvatarFace } from './Avatar';
-import { PLAYER_PALETTE } from '../render/board/pieces';
+import { PLAYER_PALETTE } from '../render/board/palette';
 import { DevCard, Icon, ResourceCard } from './Cards';
 import { ExitIcon, LogEntries, ReasonButton, YieldPips, devGroups, devReason, incomeLine, playDev, useIncome, useSupplyExtras } from './Hud';
 import { useCompact } from './useCompact';
@@ -42,7 +41,7 @@ import { MinusIcon, Modal, ResChips, ResPicker, TabPanel, Tabs, close, forgetMen
 import { SupplyTrade } from './SupplyTrade';
 import { CardDeal } from './TradeParts';
 import { describeCards, perRoll, suggestDiscard, supplyPrice } from './advice';
-import { explain, shortfall, whyNot } from './why';
+import { explain, localizeReason, shortfall, whyNot } from './why';
 import { OIL_LIMIT } from '../engine/modules/oil/rules';
 import { HandPickModal } from './modules/CardPicks';
 
@@ -735,7 +734,7 @@ function CounterModal() {
   return (
     <Modal onClose={close} width={640}>
       <h3>{bid ? `Bid for ${p.name}'s cards` : `Counter ${p.name}'s offer`}</h3>
-      <p className="sub">{bid ? `They put up ${describeCards(offer.give)}. Tap what you'd give for it.` : `They offered ${describeCards(offer.give)} for your ${describeCards(offer.get)}. Propose other terms.`}</p>
+      <p className="sub">{bid ? `They put up ${describeCards(offer.give)}. Tap what you'd give for it.` : tr.format('counterTradeTerms', { give: describeCards(offer.give, tr.language), get: describeCards(offer.get, tr.language) })}</p>
       <CardDeal give={give} get={get} onGive={setGive} onGet={setGet} kinds={cardKinds(view)} mine={hand} getLabel="You get" pick={glass} />
       <div className="footer">
         <button className="btn ghost" onClick={close}>
@@ -866,7 +865,7 @@ export function IncomingOffer() {
           key={offer.id}
           className="offer-toast parchment"
           role="group"
-          aria-label={`${p.name} offers a trade`}
+          aria-label={tr.format(isOpenOffer(offer) ? 'incomingBid' : 'incomingTrade', { player: p.name })}
           initial={{ opacity: 0, y: 24 }}
           animate={{ opacity: 1, y: 0, transition: SPRING_UI }}
           exit={{ opacity: 0, y: 18, transition: EXIT }}
@@ -876,7 +875,7 @@ export function IncomingOffer() {
           onFocus={() => setHold(true)}
           onBlur={() => setHold(false)}
         >
-          <div className="offer-title">{isOpenOffer(offer) ? `${p.name} asks for bids` : `${p.name} offers a trade`}</div>
+          <div className="offer-title">{tr.format(isOpenOffer(offer) ? 'incomingBid' : 'incomingTrade', { player: p.name })}</div>
           <OfferSummary give={offer.give} get={offer.get} have={hand} />
           {responded ? (
             <div className="offer-answered">{offer.counters[me] ? (isOpenOffer(offer) ? tr("You bid — waiting for them…") : tr("You countered — waiting for them…")) : offer.responses[me] === 'accepted' ? tr("You accepted — waiting for them…") : tr("You declined.")}</div>
@@ -955,7 +954,7 @@ function MenuModal() {
 /** Which of the leave sheet's questions is asked: leaving the table, or giving the game up. */
 let leaveAsk: 'leave' | 'concede' = 'leave';
 
-const askLeave = (what: 'leave' | 'concede') => {
+export const askLeave = (what: 'leave' | 'concede') => {
   sfx.play('click');
   leaveAsk = what;
   useUI.getState().set({ modal: 'leave' });
@@ -1031,10 +1030,10 @@ function LeaveModal() {
     // (You stay to watch the crew sail your seat.)
     close();
   };
-  const back = () => (sfx.play('click'), useUI.getState().set({ modal: 'menu' }));
+  const back = () => (sfx.play('click'), useUI.getState().set({ modal: session.companion ? null : 'menu' }));
   const [title, text, yes] =
     what === 'leave'
-      ? ['Leave the table?', `The crew sails your seat from now on. Come back by the room’s link and Take the helm has it again. ${rated ? 'If the crew still has it at the end, ratings count it as last.' : ''}`, 'Leave the table']
+      ? [tr('Leave the table?'), [tr('The crew sails your seat from now on. Come back by the room’s link and Take the helm has it again.'), rated && tr('If the crew still has it at the end, ratings count it as last.')].filter(Boolean).join(' '), tr('Leave the table')]
       : ['Concede the game?', `The crew sails your seat to the end, and you can watch it from here. It can’t be taken back. ${ratings}`, 'Concede'];
   return (
     <Modal onClose={back} initialFocus=".leave-stay">
@@ -1089,7 +1088,7 @@ function MenuExtras() {
             {(paused || pauseKey) && <span className="menu-note">{paused ? tr("Paused") : pauseKey}</span>}
           </button>
         )}
-        <button className="menu-row" onClick={() => (close(), resetCurrentView())}>
+        <button className="menu-row" onClick={() => (close(), void import('../app/viewMode').then((m) => m.resetCurrentView()))}>
           {glyph(
             <>
               <circle cx="12" cy="12" r="7" />
@@ -1209,7 +1208,7 @@ function DevCardsModal() {
                   {tr.format('playDevelopmentButton', {})}
                 </button>
               ) : (
-                <span className="setting-note">{devReason(view, me, busy, g)}</span>
+                <span className="setting-note">{localizeReason(devReason(view, me, busy, g) ?? '', tr.language)}</span>
               )}
             </div>
           ))}

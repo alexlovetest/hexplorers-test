@@ -9,6 +9,7 @@ import { CARD_NAMES } from '../game/names';
 import { session } from '../app/session';
 import { LineIcon, type LineIconName } from './LineIcons';
 import { Morph } from './Morph';
+import { PlayerInterfaceSelector } from './PlayerInterfaceSelector';
 import { ControlsSettings } from './ControlsSettings';
 import { Modal, TabPanel, Tabs, closeBack } from './ModalFrame';
 import { applyVolume, setMuted } from '../audio/mute';
@@ -262,6 +263,7 @@ export function SettingsModal() {
         )}
         {tab === 'play' && (
           <>
+            {!inGame && !projector && <PlayerInterfaceSelector />}
             {field('speed', tr("Animation speed"), seg<number>([[0.6, tr("Relaxed")], [1, tr("Normal")], [1.6, tr("Brisk")], [2.5, tr("Fast")]], settings.animationSpeed, (animationSpeed) => upd({ animationSpeed })))}
             {field(
               'crew',

@@ -14,7 +14,7 @@ import type { Quality } from '../render/core/stage';
 import { isProjectorProfile, preferenceKey, PROJECTOR_SCALES, setProjectorProfile } from '../app/presentationStorage';
 
 /** 'leaving': the island sinking after a game, before the title returns (neither shows). 'harbour': an online room's lobby. */
-export type Screen = 'title' | 'game' | 'leaving' | 'editor' | 'harbour';
+export type Screen = 'title' | 'game' | 'leaving' | 'editor' | 'harbour' | 'companion';
 
 export type Interaction =
   | { kind: 'idle' }

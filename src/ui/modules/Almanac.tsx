@@ -24,7 +24,7 @@ import { suggestion } from '../../game/pacing';
 import { edgePlace } from '../../game/hexView';
 import { CardButton } from './CardButton';
 import { ArtCrop, happeningPainting, useCardPreview } from './CardPreview';
-import { PIPS } from '../Dice';
+import { PIPS } from '../../game/dice';
 
 /** A card's die face, drawn small. */
 function CardDie({ value }: { value: number }) {

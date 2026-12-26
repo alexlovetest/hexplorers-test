@@ -25,7 +25,7 @@ import { explain, missReason } from './why';
 import { session } from '../app/session';
 import { toggleView, fitFlat, flatNow, flatView, flatZoomable, previewFlat, settleFlat } from '../app/viewMode';
 import { panBy, zoomAbout, type FlatCam } from '../app/flatZoom';
-import { PLAYER_PALETTE, SEAT_MARKS } from '../render/board/pieces';
+import { PLAYER_PALETTE, SEAT_MARKS } from '../render/board/palette';
 import { CARD_ICON, CARD_NAMES, TERRAIN_NAMES, asset } from '../game/names';
 import { sfx } from '../audio/sfx';
 import { reducedMotion } from '../app/display';

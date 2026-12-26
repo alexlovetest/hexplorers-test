@@ -4,7 +4,7 @@
 // is welcome; otherwise each state shows as a still.
 
 import { useUI, animSpeed, type UIStore } from '../game/store';
-import { PLAYER_PALETTE } from '../render/board/pieces';
+import { PLAYER_PALETTE } from '../render/board/palette';
 import { reducedMotion } from './display';
 import { loadDisplayFont, session } from './session';
 import { TUMBLE, paintFavicon, type FaviconArt } from './faviconArt';

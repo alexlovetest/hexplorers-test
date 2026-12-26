@@ -4,7 +4,7 @@
 import type { CustomMap } from '../engine/maps/custom';
 import { Rng, createGame, dealBoard, seedFrom, type Action, type BoardSpec, type GameState, type GameOptions, type Knobs, type ModuleId, type PlayerColor, type PlayerId } from '../engine';
 import type { BotDifficulty } from '../engine/ai';
-import { World, titleView } from '../render/World';
+import type { World } from '../render/World';
 import type { BoardView } from '../render/board/boardView';
 import { LocalHost, type GameHost, type SeatConfig } from '../game/host';
 import type { RoomClient } from '../online/client';
@@ -14,9 +14,8 @@ import { INTRO_RUSH, animatorSpeed, showError, switchPresentationSettings, useUI
 import { SaveUnusable, clearSave, loadLastGame, ownsSave, watchSave, writeLastGame, writeSave, type SavedGame } from '../game/save';
 import { addEvents, emptyStats, type GameStats } from '../game/stats';
 import type { BoardInput, HoverInfo } from './input';
-import { rememberedView, resetView, setViewMode } from './viewMode';
 import { avatarOf, pickCrew } from '../game/names';
-import { PRESET_COLORS, colorsClash } from '../render/board/pieces';
+import { PRESET_COLORS, colorsClash } from '../render/board/palette';
 import { sfx } from '../audio/sfx';
 import type { Quality } from '../render/core/stage';
 import { deviceQuality, rememberedFloor, rememberedQuality, rememberQuality } from './deviceQuality';
@@ -28,6 +27,8 @@ import { BUILD } from '../net/build';
 import { showRoomInUrl } from '../online/links';
 import { OnlineSession } from '../online/session';
 import { useOnline } from '../online/store';
+import { usePlayerInterface } from './playerInterface';
+import { CompanionPresentation } from '../game/companion';
 
 export interface NewGameConfig {
   name: string;
@@ -129,7 +130,10 @@ function gameOptions(cfg: NewGameConfig, seed: number, saved?: SavedGame, replay
 
 class Session {
   world: World | null = null;
+  private boardViewMode: typeof import('./viewMode') | null = null;
+  ensureGraphics: (() => Promise<void>) | null = null;
   host: GameHost | null = null;
+  companion: CompanionPresentation | null = null;
   private online = new OnlineSession({
     selectProfile: (projector) => this.switchPresentation(projector),
     onGame: (room, host) => void this.play(room, host),
@@ -228,6 +232,8 @@ class Session {
 
   async initWorld(canvas: HTMLCanvasElement, quality: Quality, step?: (label: string, progress: number) => Promise<void>) {
     if (this.world) return this.world;
+    const [{ World }, viewMode] = await Promise.all([import('../render/World'), import('./viewMode')]);
+    this.boardViewMode = viewMode;
     this.world = new World(canvas, quality);
     // (The player's keys and mouse buttons, on the title and in the editor too.)
     this.world.rig.binds = () => useUI.getState().settings;
@@ -252,7 +258,7 @@ class Session {
     // its own).
     void this.world.shoal(true, 0);
     const rig = this.world.rig;
-    const title = titleView();
+    const title = (await import('../render/World')).titleView();
     rig.pose.yaw = rig.goal.yaw = title.yaw;
     rig.pose.pitch = rig.goal.pitch = title.pitch;
     rig.pose.distance = rig.goal.distance = title.distance;
@@ -698,7 +704,7 @@ class Session {
     }
     if (gen !== this.gen) return false;
     // Last played flat: the island, once risen, flattens into the map before the first cards fly.
-    if (rememberedView() === '2d') await setViewMode('2d');
+    if (this.boardViewMode?.rememberedView() === '2d') await this.boardViewMode.setViewMode('2d');
     if (gen !== this.gen) return false;
     if (resume) await view.revealPieces();
     if (gen !== this.gen) return false;
@@ -718,7 +724,21 @@ class Session {
 
   /** The room has started: attach its existing host to the island and presenter. */
   private async play(room: RoomClient, host: RemoteHost) {
+    const me = host.me;
+    if (me !== null && !host.spectator && !host.state.options.modules.length && usePlayerInterface.getState().mode === 'companion') {
+      this.end();
+      this.host = host;
+      this.me = me;
+      this.roomAvatars(host);
+      this.stats = emptyStats();
+      addEvents(this.stats, host.initialEvents);
+      this.unsubSave = host.subscribe(({ events }) => addEvents(this.stats, events));
+      if (this.world) this.world.drawEnabled = false;
+      this.companion = new CompanionPresentation(host, me);
+      return;
+    }
     try {
+      if (!this.world) await this.ensureGraphics?.();
       await loadGameParts();
     } catch (e) {
       if (!this.online.isCurrent(room)) return;
@@ -733,8 +753,7 @@ class Session {
     this.host = host;
     // On the quay there is no seat to prompt. Seat 0 is the scene's reference.
     this.me = host.me ?? 0;
-    const seats = useOnline.getState().room?.seats ?? [];
-    this.avatars = host.state.players.map((p) => seats.find((x) => x.seat === p.id)?.avatar ?? -1);
+    this.roomAvatars(host);
     this.stats = emptyStats();
     addEvents(this.stats, host.initialEvents);
     this.unsubSave = host.subscribe((m) => addEvents(this.stats, m.events));
@@ -743,12 +762,22 @@ class Session {
     await this.raise(host, gen, { resumed: host.resumed, keepChat: true });
   }
 
+  private roomAvatars(host: RemoteHost) {
+    const seats = useOnline.getState().room?.seats ?? [];
+    this.avatars = host.state.players.map((p) => seats.find((x) => x.seat === p.id)?.avatar ?? -1);
+  }
+
   private stopOnlineOpening(host: RemoteHost) {
     if (this.host === host && useUI.getState().screen !== 'game') this.end();
   }
 
   /** Keep the existing outro and closed-room card when the connection is closed for good. */
   private async onlineClosed(room: RoomClient, why: string) {
+    if (this.companion) {
+      this.end();
+      useUI.getState().set({ screen: 'harbour', view: null, modal: null });
+      return;
+    }
     if (useUI.getState().screen !== 'game') {
       if (room.host) this.stopOnlineOpening(room.host);
       return;
@@ -800,6 +829,12 @@ class Session {
    */
   async quitToTitle(keepPresentation = false) {
     if (this.leaving) return;
+    if (this.companion) {
+      this.end();
+      this.leaveRoom(keepPresentation);
+      useUI.getState().set({ screen: 'title', view: null, modal: null });
+      return;
+    }
     this.leaving = true;
     const world = this.world;
     const view = this.view;
@@ -823,6 +858,7 @@ class Session {
 
   /** Submit an action for the local player. Returns null on success, or an error message. */
   act(action: Action): string | null {
+    if (this.companion) return this.companion.act(action, this.room?.resyncing);
     if (!this.presenter) return 'No game in progress.';
     // (A move made while paused carries the game on: paused, it would be taken and then sit
     // frozen until P was pressed again.)
@@ -920,6 +956,10 @@ class Session {
 
   /** Pause a solo game (P) or carry on: bots wait and the island's animations stop. Online, ask the table to drop anchor. */
   setPaused(on: boolean) {
+    if (this.companion && !this.companion.host.spectator) {
+      this.room?.pause(on);
+      return;
+    }
     if (!this.presenter || this.presenter.spectating) return;
     if (this.room) {
       this.room.pause(on);
@@ -944,11 +984,16 @@ class Session {
   }
 
   end() {
+    if (this.companion) {
+      this.companion.dispose();
+      this.companion = null;
+      if (this.world) this.world.drawEnabled = true;
+    }
     this.gen++;
     this.introducing = false;
     this.endIntroSkip();
     this.world?.rig.cancelFocus();
-    resetView();
+    this.boardViewMode?.resetView();
     this.flushSave();
     this.flushSave = () => {};
     // A hex coming up out of the fog stops where it is (the island may be about to sink with it

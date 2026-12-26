@@ -1,5 +1,6 @@
 import { formatMessage, message, translateCopy, useT, type DisplayText, type Language } from '../i18n';
 import { memo, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { COMPANION_MAP_REQUIRED } from '../game/companion';
 import { bindHint, type BindAction } from '../game/bindings';
 import { AnimatePresence, motion, useIsPresent, useReducedMotionConfig } from 'motion/react';
 import { EASE_PROMPT, EXIT, SPRING_UI } from './motion';
@@ -28,8 +29,7 @@ import {
 } from '../engine';
 import { useUI } from '../game/store';
 import { session } from '../app/session';
-import { resetCurrentView, zoomFlatBy } from '../app/viewMode';
-import { PLAYER_PALETTE } from '../render/board/pieces';
+import { PLAYER_PALETTE } from '../render/board/palette';
 import { DEV_NAMES, DEV_TEXT, CARD_ICON, CARD_NAMES, CARD_TINT, asset } from '../game/names';
 import { tokensOf, type TokenHolding } from '../game/holdings';
 import { DevCard, Icon, ResourceCard } from './Cards';
@@ -43,7 +43,6 @@ import { ChatButton, SpeechBubble } from './Chat';
 import { AvatarFace } from './Avatar';
 import { SeatMark } from './SeatMark';
 import { Presence, SeatMenu, SeatOnline } from './Presence';
-import { ViewToggle } from './FlatBoard';
 import { explain, extraBuildReason, placingText, localizeReason, whyNot, type ActionKey } from './why';
 import { describeCards, incomeBeyond, perRoll } from './advice';
 import { useCompact } from './useCompact';
@@ -52,11 +51,10 @@ import { ModuleLedger } from './modules/Ledger';
 import { Filled, LineIcon } from './LineIcons';
 import { VentureGlyph, marksOf, standingsOf, venturesHeld } from './modules/standings';
 import { pointParts, signed } from '../game/points';
-import { ProjectorControls } from './ProjectorControls';
 
 // ------------------------------------------------------------------ players
 
-export function PlayerPanels() {
+export function PlayerPanels({ viewToggle }: { viewToggle: React.ReactNode }) {
   const view = useUI((s) => s.view);
   const me = useUI((s) => s.me);
   const busy = useUI((s) => s.busy);
@@ -76,7 +74,7 @@ export function PlayerPanels() {
       {/* The expansions' standing information (the guild board, the ventures, the disaster track) under the players,
           one width with them; the view's switch at the column's foot. */}
       {!projector && <ErrorBoundary name="ledger"><ModuleLedger /></ErrorBoundary>}
-      {!projector && <ViewToggle />}
+      {!projector && viewToggle}
     </div>
   );
 }
@@ -360,7 +358,7 @@ const BankStack = memo(function BankStack({ kind, left, income, earning, counted
   );
 });
 
-export function TopRight() {
+export function TopRight({ boardControls, resetView }: { boardControls: React.ReactNode; resetView: React.ReactNode }) {
   const tr = useT();
   const has = useUI((s) => s.view !== null);
   const devLeft = useUI((s) => s.view?.devDeck.length ?? 0);
@@ -375,8 +373,8 @@ export function TopRight() {
   const { all: earning, text: earned } = incomeLine(income, tr.language);
   return (
     <div className="topright" data-hud-obstacle="topright">
-      {projector ? <ProjectorBoardControls /> : <div className="toolbar parchment">
-        <ResetViewButton />
+      {projector ? boardControls : <div className="toolbar parchment">
+        {resetView}
         <ChatButton />
         <button className="icon-btn tip" data-tip={tr("Rules")} onClick={() => (sfx.play('click', { volume: 0.65 }), set({ modal: 'rules' }))} aria-label={tr("Rules")}>
           <Filled name="book">
@@ -427,57 +425,7 @@ export function TopRight() {
   );
 }
 
-export function ProjectorBoardControls() {
-  const tr = useT();
-  const flat = useUI((s) => s.viewMode === '2d');
-  const introducing = useUI((s) => s.introducing);
-  const zoom = (factor: number) => flat ? zoomFlatBy(factor) : session.world?.rig.adjustView({ zoom: 1 / factor });
-  return (
-    <ProjectorControls>
-      <div className="projector-camera" inert={introducing}>
-        <ViewToggle projector />
-        <ResetViewButton />
-        <button type="button" className="icon-btn tip" aria-label={tr('Zoom in')} data-tip={tr('Zoom in')} onClick={() => zoom(1.25)}>
-          <LineIcon name="plus" size={18} />
-        </button>
-        <button type="button" className="icon-btn tip" aria-label={tr('Zoom out')} data-tip={tr('Zoom out')} onClick={() => zoom(1 / 1.25)}>
-          <LineIcon name="minus" size={18} />
-        </button>
-        <button type="button" className="icon-btn tip" aria-label={tr('Rotate left')} data-tip={tr('Rotate left')} disabled={flat} onClick={() => session.world?.rig.adjustView({ yaw: Math.PI / 8 })}>
-          <LineIcon name="undo" size={18} />
-        </button>
-        <button type="button" className="icon-btn tip" aria-label={tr('Rotate right')} data-tip={tr('Rotate right')} disabled={flat} onClick={() => session.world?.rig.adjustView({ yaw: -Math.PI / 8 })}>
-          <LineIcon name="refresh" size={18} />
-        </button>
-      </div>
-      <MuteButton />
-      <button type="button" className="icon-btn tip" aria-label={tr('Leave projector mode')} data-tip={tr('Leave projector mode')} onClick={() => useUI.getState().set({ modal: 'menu' })}>
-        <ExitIcon />
-      </button>
-    </ProjectorControls>
-  );
-}
-
-/** Fits the 2D flat map or flies the 3D camera home; dim at home, lit once wandered. */
-export function ResetViewButton() {
-  const tr = useT();
-  const off = useUI((s) => s.cameraOffHome);
-  const binds = useUI((s) => s.settings.keys);
-  const key = bindHint('home', binds);
-  return (
-    <button className={`icon-btn tip reset-view${off ? ' away' : ''}`} data-tip={key ? `${tr('Reset view')} (${key})` : tr("Reset view")} onClick={() => (sfx.play('click', { volume: 0.6 }), resetCurrentView())} aria-label={tr("Reset view")}>
-      <Filled name="focus">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-          <circle cx="12" cy="12" r="7" />
-          <circle cx="12" cy="12" r="2.2" fill="currentColor" stroke="none" />
-          <path d="M12 2v3M12 19v3M2 12h3M19 12h3" />
-        </svg>
-      </Filled>
-    </button>
-  );
-}
-
-function MuteButton() {
+export function MuteButton() {
   const tr = useT();
   const muted = useUI((s) => s.muted);
   const binds = useUI((s) => s.settings.keys);
@@ -777,7 +725,8 @@ export function devGroups(view: GameState, me: PlayerId, busy: boolean) {
       const fresh = cards.filter((c) => c.boughtTurn >= view.turn && type !== 'victoryPoint').length;
       const ready = cards.length - fresh;
       // Not while a presentation runs: a card just played stays on screen until its animation ends.
-      const canPlay = !busy && ready > 0 && playable.has(type) && !(type === 'roadBuilding' && legalRoads(view, me).length === 0);
+      const spatial = !!session.companion && (type === 'knight' || type === 'roadBuilding');
+      const canPlay = !spatial && !busy && ready > 0 && playable.has(type) && !(type === 'roadBuilding' && legalRoads(view, me).length === 0);
       return { type, count: cards.length, fresh, ready, canPlay };
     })
     .filter((g) => g.count > 0);
@@ -786,6 +735,7 @@ export function devGroups(view: GameState, me: PlayerId, busy: boolean) {
 /** Why a group of development cards can't be played now (null when it can). */
 export function devReason(view: GameState, me: PlayerId, busy: boolean, g: ReturnType<typeof devGroups>[number]) {
   if (g.canPlay) return null;
+  if (session.companion && (g.type === 'knight' || g.type === 'roadBuilding')) return COMPANION_MAP_REQUIRED;
   if (g.type === 'victoryPoint') return 'Counts by itself at the end: no need to play it';
   if (g.ready === 0) return 'Bought this turn: playable from your next turn';
   if (view.currentPlayer !== me) return 'Playable on your turn';
@@ -1314,7 +1264,7 @@ export function BuildButton({ label, hotkey, cost, reason, on, onClick, icon, no
       onClick={onClick}
       title={title}
       aria-pressed={on}
-      aria-label={`${label}${on ? ', placing' : ''}. Costs ${describeCards(cost)}`}
+      aria-label={tr.format('buildCost', { building: label, cards: describeCards(cost, tr.language) })}
       onPointerEnter={hoverOn}
       onPointerLeave={hoverOff}
       onFocus={hoverOn}

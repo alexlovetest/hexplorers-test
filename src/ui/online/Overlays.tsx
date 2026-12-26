@@ -25,7 +25,7 @@ import { fromEvents, markOf, sinceMark, type Mark } from '../../online/away';
 import { turnTone } from '../../app/chromeTint';
 import { projectorStatus } from '../../game/projector';
 import { keepScreenAwake } from '../../app/presentation';
-import { PLAYER_PALETTE } from '../../render/board/pieces';
+import { PLAYER_PALETTE } from '../../render/board/palette';
 import { CloseIcon, LineIcon } from '../LineIcons';
 import { Morph } from '../Morph';
 import { SeatMark } from '../SeatMark';

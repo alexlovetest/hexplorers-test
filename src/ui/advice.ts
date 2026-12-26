@@ -4,12 +4,13 @@
 
 import { CARDS, COMMODITIES, COSTS, RESOURCES, emptyCards, legalCities, legalSettlements, totalCards, type Card, type GameState, type PlayerId, type CardCounts } from '../engine';
 import { CARD_NAMES } from '../game/names';
+import { translateCopy, type Language } from '../i18n';
 
 /** Cards in words: "1 Wool, 2 Ore". */
-export const describeCards = (rc: CardCounts) =>
+export const describeCards = (rc: CardCounts, language: Language = 'en') =>
   CARDS.filter((r) => rc[r] > 0)
-    .map((r) => `${rc[r]} ${CARD_NAMES[r]}`)
-    .join(', ') || 'nothing';
+    .map((r) => `${rc[r]} ${translateCopy(language, CARD_NAMES[r])}`)
+    .join(', ') || translateCopy(language, 'nothing');
 
 const empty = (): CardCounts => emptyCards();
 

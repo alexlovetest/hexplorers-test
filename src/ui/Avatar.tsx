@@ -1,6 +1,6 @@
 import { useT } from '../i18n';
 import { AVATARS, asset } from '../game/names';
-import { PLAYER_PALETTE, isLightHudColor } from '../render/board/pieces';
+import { PLAYER_PALETTE, isLightHudColor } from '../render/board/palette';
 import type { PlayerColor } from '../engine';
 import { sfx } from '../audio/sfx';
 import { LineIcon } from './LineIcons';

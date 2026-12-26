@@ -6,7 +6,7 @@
 
 import { useState } from 'react';
 import { sfx } from '../../audio/sfx';
-import { PLAYER_PALETTE } from '../../render/board/pieces';
+import { PLAYER_PALETTE } from '../../render/board/palette';
 import type { PlayerColor } from '../../engine';
 import { Icon } from '../Cards';
 import type { UiIconName } from '../../game/names';

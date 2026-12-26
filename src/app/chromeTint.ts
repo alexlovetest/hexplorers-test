@@ -16,24 +16,25 @@
 // in a storm; shadowed while the robber moves; greyed when paused, dimmed under a dialog. It eases
 // from one to the next (a transition on the strips and the page), and nothing flashes or pulses.
 
-import * as THREE from 'three/webgpu';
+import { Color } from 'three/src/math/Color.js';
+import { SRGBColorSpace } from 'three/src/constants.js';
 import { useUI, type UIStore } from '../game/store';
-import { PLAYER_PALETTE } from '../render/board/pieces';
+import { PLAYER_PALETTE } from '../render/board/palette';
 import type { PlayerColor } from '../engine';
 import { session } from './session';
 
 /** The loading chart's sea (index.html paints it before any script). */
 const CHART = '#1d5995';
 /** The sky at the top of the title's view, by day and at night, and greyed by storm cloud. */
-const SKY_DAY = new THREE.Color('#e6f3f5');
-const SKY_NIGHT = new THREE.Color('#0d1b2e');
-const SKY_STORM = new THREE.Color('#8d9aa2');
-const NIGHT = new THREE.Color('#0b1622');
-const STORM = new THREE.Color('#3a4650');
-const SHADE = new THREE.Color('#100a04');
-const SHADOW = new THREE.Color('#0a0c10');
-const GREY = new THREE.Color('#4a4f55');
-const GOLD = new THREE.Color('#8f7536');
+const SKY_DAY = new Color('#e6f3f5');
+const SKY_NIGHT = new Color('#0d1b2e');
+const SKY_STORM = new Color('#8d9aa2');
+const NIGHT = new Color('#0b1622');
+const STORM = new Color('#3a4650');
+const SHADE = new Color('#100a04');
+const SHADOW = new Color('#0a0c10');
+const GREY = new Color('#4a4f55');
+const GOLD = new Color('#8f7536');
 
 const hsl = { h: 0, s: 0, l: 0 };
 
@@ -41,14 +42,14 @@ const hsl = { h: 0, s: 0, l: 0 };
  * A player's colour as a dusk tone: its hue at half its saturation and one quiet lightness for
  * every player, so each is told apart by hue alone and none shouts. (White stays legible on it.)
  */
-export function turnTone(color: PlayerColor, out = new THREE.Color()): THREE.Color {
+export function turnTone(color: PlayerColor, out = new Color()): Color {
   // (In sRGB, as it's seen: three's HSL is in its linear working space by default.)
-  out.set(PLAYER_PALETTE[color].ui).getHSL(hsl, THREE.SRGBColorSpace);
-  return out.setHSL(hsl.h, Math.min(0.42, hsl.s * 0.5), 0.3, THREE.SRGBColorSpace);
+  out.set(PLAYER_PALETTE[color].ui).getHSL(hsl, SRGBColorSpace);
+  return out.setHSL(hsl.h, Math.min(0.42, hsl.s * 0.5), 0.3, SRGBColorSpace);
 }
 
-const out = new THREE.Color();
-const tmp = new THREE.Color();
+const out = new Color();
+const tmp = new Color();
 let shown = '';
 
 function target(ui: UIStore): string {

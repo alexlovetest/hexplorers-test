@@ -11,6 +11,7 @@ import { Loader } from './ui/Loader';
 import { startScenery } from './render/env/sceneryJob';
 import { SPRING_UI } from './ui/motion';
 import { startPwa } from './app/pwa/start';
+import { directCompanionRoom, usePlayerInterface } from './app/playerInterface';
 
 // The page starts with only the loading screen: React, the motion library, the UI store and the
 // loader itself. The interface and the 3D world (three.js, the session, the engine) come after, in
@@ -72,6 +73,10 @@ const App = lazy<ComponentType>(() =>
   ),
 );
 
+const DirectRoom = lazy(() => import('./ui/online/DirectRoom'));
+const Companion = lazy(() => import('./ui/Companion'));
+const directRoom = directCompanionRoom(location, usePlayerInterface.getState().mode);
+
 const MOTION = { system: 'user', on: 'always', off: 'never' } as const;
 
 /**
@@ -101,7 +106,8 @@ function useDocumentPrefs() {
 }
 
 /** The loading screen until the island is ready, and the interface (the title, a game) once it has loaded. */
-function Shell() {
+function Shell({ direct = false }: { direct?: boolean }) {
+  const companion = useUI((s) => s.screen === 'companion');
   const ready = useUI((s) => s.worldReady);
   const reduceMotion = useUI((s) => s.settings.reduceMotion);
   useDocumentPrefs();
@@ -112,17 +118,35 @@ function Shell() {
       <ErrorBoundary name="shell">
         <AnimatePresence>{!ready && <Loader key="loader" />}</AnimatePresence>
         <Suspense fallback={null}>
-          <App />
+          {companion ? <Companion /> : direct ? <DirectRoom /> : <App />}
         </Suspense>
       </ErrorBoundary>
     </MotionConfig>
   );
 }
 
-createRoot(document.getElementById('root')!).render(<Shell />);
-// The land on the horizon is built on a worker while the world's scripts arrive (see sceneryJob.ts).
-void startScenery();
-import('./app/bootstrap').then((m) => m.bootstrap(), failed);
-// The installable app: its install prompt is listened for now, its service worker registered
-// once the title is up (see app/pwa).
-startPwa();
+const root = createRoot(document.getElementById('root')!);
+root.render(<Shell direct={!!directRoom} />);
+
+let graphics: Promise<void> | null = null;
+function startGraphics(navigate: boolean) {
+  if (!graphics) {
+    useUI.getState().set({ worldReady: false });
+    root.render(<Shell />);
+    void startScenery();
+    startPwa();
+    graphics = import('./app/bootstrap').then((m) => m.bootstrap({ navigate }));
+    void graphics.catch(failed);
+  }
+  return graphics;
+}
+
+if (directRoom) {
+  void import('./app/session').then(async ({ session }) => {
+    session.ensureGraphics = () => startGraphics(false);
+    await session.join(directRoom.code, directRoom);
+    if (!graphics) useUI.getState().set({ worldReady: true });
+  }).catch(failed);
+} else {
+  void startGraphics(true);
+}

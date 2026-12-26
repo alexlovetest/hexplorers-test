@@ -1,5 +1,5 @@
 import { memo } from 'react';
-import { SEAT_MARKS } from '../render/board/pieces';
+import { SEAT_MARKS } from '../render/board/palette';
 
 /**
  * A seat's mark (circle, triangle, square, diamond, star or cross) in the player's colour, the

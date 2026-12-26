@@ -123,3 +123,27 @@ export async function settleGpu(): Promise<GpuChoice> {
   settled = device && !lost ? device : null;
   return settled;
 }
+
+/** A starting graphics preset from what the browser reports about the device. */
+export async function detectDeviceQuality(): Promise<'low' | 'medium'> {
+  const nav = navigator as Navigator & { deviceMemory?: number };
+  // Without WebGPU three falls back to WebGL2 (no wave simulation or lamp light): keep it light.
+  // (As without a WebGPU that would run the game: see gpuProbe.ts.)
+  if (!nav.gpu || !(await probeGpu())) return 'low';
+  let adapter: GPUAdapter | null = probedAdapter();
+  if (!adapter) {
+    try {
+      adapter = await nav.gpu.requestAdapter({ powerPreference: 'high-performance' });
+    } catch {
+      /* none available */
+    }
+  }
+  // A software adapter renders on the CPU. (Said by its info now; Chrome deprecated the adapter's own flag.)
+  const soft = adapter as (GPUAdapter & { isFallbackAdapter?: boolean; info?: { isFallbackAdapter?: boolean } }) | null;
+  if (!soft || (soft.info?.isFallbackAdapter ?? soft.isFallbackAdapter)) return 'low';
+  // Phones: a coarse pointer on a small screen.
+  if (matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 820) return 'low';
+  // (Chrome reports memory in steps up to 8 GB; other browsers don't report it.)
+  if ((nav.deviceMemory ?? 8) <= 4 || (navigator.hardwareConcurrency ?? 8) <= 4) return 'low';
+  return 'medium';
+}
