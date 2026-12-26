@@ -538,12 +538,12 @@ function PlayersTrade() {
                       // (Out of reach: it says why, as the HUD's greyed buttons do.)
                       aria-disabled={CARDS.every((r) => hand[r] >= counter.get[r]) ? undefined : true}
                       title={CARDS.every((r) => hand[r] >= counter.get[r]) ? undefined : `You need ${shortfall(hand, counter.get)} more to accept this`}
-                      onClick={() => (CARDS.every((r) => hand[r] >= counter.get[r]) ? (sfx.play('click'), !session.act({ type: 'acceptTrade', partner: p.id, counter: true }) && close()) : explain(`You need ${shortfall(hand, counter.get)} more to accept this`))}
+                      onClick={() => (CARDS.every((r) => hand[r] >= counter.get[r]) ? (sfx.play('click'), !session.act({ type: 'acceptTrade', offer: offer.id, partner: p.id, counter: true }) && close()) : explain(`You need ${shortfall(hand, counter.get)} more to accept this`))}
                     >
                       {open ? tr("Take bid") : tr("Accept counter")}
                     </motion.button>
                   ) : resp === 'accepted' ? (
-                    <motion.button key="trade" className="btn gold small" initial={{ opacity: 0, scale: 0.85 }} animate={{ opacity: 1, scale: 1, transition: SPRING_UI }} exit={{ opacity: 0, scale: 0.85, transition: EXIT }} disabled={!CARDS.every((r) => hand[r] >= offer.give[r])} onClick={() => (sfx.play('click'), !session.act({ type: 'acceptTrade', partner: p.id }) && close())}>
+                    <motion.button key="trade" className="btn gold small" initial={{ opacity: 0, scale: 0.85 }} animate={{ opacity: 1, scale: 1, transition: SPRING_UI }} exit={{ opacity: 0, scale: 0.85, transition: EXIT }} disabled={!CARDS.every((r) => hand[r] >= offer.give[r])} onClick={() => (sfx.play('click'), !session.act({ type: 'acceptTrade', offer: offer.id, partner: p.id }) && close())}>
                       {tr("Trade")}
                     </motion.button>
                   ) : (
@@ -560,7 +560,7 @@ function PlayersTrade() {
         {offer ? (
           <>
             {/* (Taking it back is the rarer move: quieter, and on its own at the start.) */}
-            <button className="btn ghost bare" onClick={() => (sfx.play('click', { volume: 0.65 }), session.act({ type: 'cancelTrade' }))}>
+            <button className="btn ghost bare" onClick={() => (sfx.play('click', { volume: 0.65 }), session.act({ type: 'cancelTrade', offer: offer.id }))}>
               <LineIcon name="undo" size={18} />
               {tr("Withdraw offer")}
             </button>
@@ -745,7 +745,7 @@ function CounterModal() {
           disabled={!valid || busy}
           onClick={() => {
             sfx.play('click');
-            if (!session.act({ type: 'counterTrade', give, get })) close();
+            if (!session.act({ type: 'counterTrade', offer: offer.id, give, get })) close();
           }}
         >
           {/* (It says what's missing until the terms differ, then what pressing does: one morphs into the other.) */}
@@ -849,7 +849,7 @@ export function IncomingOffer() {
   useEffect(() => {
     if (!timed || offerId === null || responded || timer.id !== offerId) return;
     if (timer.left === 10 && p) useUI.getState().set({ announce: `${p.name}'s offer: 10 seconds left to answer` });
-    if (timer.left <= 0) session.act({ type: 'respondTrade', accept: false });
+    if (timer.left <= 0) session.act({ type: 'respondTrade', offer: offerId, accept: false });
   }, [timer, offerId, responded, timed]);
   // The tab icon shows the same countdown.
   const open = offerId !== null && !responded;
@@ -881,7 +881,7 @@ export function IncomingOffer() {
             <div className="offer-answered">{offer.counters[me] ? (isOpenOffer(offer) ? tr("You bid — waiting for them…") : tr("You countered — waiting for them…")) : offer.responses[me] === 'accepted' ? tr("You accepted — waiting for them…") : tr("You declined.")}</div>
           ) : (
             <div className="footer">
-              <button className="btn ghost small" disabled={busy} onClick={() => (sfx.play('click', { volume: 0.65 }), session.act({ type: 'respondTrade', accept: false }))} aria-label={timed ? `Decline (declined for you in ${left} seconds)` : tr("Decline")}>
+              <button className="btn ghost small" disabled={busy} onClick={() => (sfx.play('click', { volume: 0.65 }), session.act({ type: 'respondTrade', offer: offer.id, accept: false }))} aria-label={timed ? `Decline (declined for you in ${left} seconds)` : tr("Decline")}>
                 {timed ? (
                   <>
                     {tr("Decline ·")} <Morph>{left}</Morph>s
@@ -904,7 +904,7 @@ export function IncomingOffer() {
                     disabled={busy}
                     aria-disabled={canAccept ? undefined : true}
                     data-tip={canAccept ? undefined : `You need ${shortfall(hand, offer.get)} more to accept this`}
-                    onClick={() => (canAccept ? (sfx.play('click'), session.act({ type: 'respondTrade', accept: true })) : explain(`You need ${shortfall(hand, offer.get)} more to accept this`))}
+                    onClick={() => (canAccept ? (sfx.play('click'), session.act({ type: 'respondTrade', offer: offer.id, accept: true })) : explain(`You need ${shortfall(hand, offer.get)} more to accept this`))}
                   >
                     <LineIcon name="check" size={16} />
                     {tr("Accept")}

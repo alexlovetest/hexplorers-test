@@ -119,6 +119,7 @@ export class RemoteHost implements GameHost {
   private shown: GameState;
   private shownSeq: number;
   private presentedSeq: number;
+  private presentedView: GameState | null = null;
   /** Records received and not yet handed over (a bot's think time, or one still to be shown ahead of them). */
   private held: Held[] = [];
   private holdTimer: unknown = null;
@@ -361,6 +362,7 @@ export class RemoteHost implements GameHost {
     if (this.disposed) return;
     const first = !this.started;
     this.started = true;
+    if (seq >= this.shownSeq) this.presentedView = this.shown;
     if (first || seq > this.presentedSeq) {
       this.presentedSeq = Math.max(this.presentedSeq, Math.min(seq, this.shownSeq));
       if (this.stallTimer !== null) this.clock.clearTimeout(this.stallTimer);
@@ -454,7 +456,8 @@ export class RemoteHost implements GameHost {
 
   /** The panel can act once the newest received view has been committed. */
   get readyToSubmit() {
-    return this.started && !this.desynced && this.presentedSeq === this.seq && this.shownSeq === this.seq && !this.held.length;
+    // A replacement snapshot can have the same sequence as the old view.
+    return !this.desynced && this.presentedView === this.shown && this.presentedSeq === this.seq && this.shownSeq === this.seq && !this.held.length;
   }
 
   /** A move is on its way and unanswered. */

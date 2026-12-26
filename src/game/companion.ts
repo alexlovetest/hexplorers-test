@@ -22,7 +22,11 @@ export function companionModal(view: GameState, me: PlayerId, current: UIStore['
   if (view.phase === 'gameOver') return 'gameover';
   if (companionNeedsBoard(view, me)) return null;
   if (current === 'discard' || current === 'steal') return null;
-  if (current === 'counter' && (!view.trade || view.trade.proposer === me)) return null;
+  if (current === 'counter') {
+    const offer = view.trade;
+    if (!offer || offer.proposer === me || (offer.to.length && !offer.to.includes(me)) ||
+      offer.responses[me] !== undefined || offer.counters[me] !== undefined) return null;
+  }
   if (current === 'trade' || current === 'bank' || current === 'invention' || current === 'monopoly') {
     if (view.currentPlayer !== me) return null;
     if (view.phase !== 'main' && !(view.phase === 'roll' && (current === 'invention' || current === 'monopoly'))) return null;
@@ -57,7 +61,8 @@ export class CompanionPresentation {
     host.onIntentInterrupted = (intent, error) => {
       if (intent !== this.pendingIntent) return;
       this.pendingIntent = null;
-      useUI.getState().set({ busy: false, boardFocus: null });
+      const ui = useUI.getState();
+      ui.set({ busy: false, boardFocus: null, modal: companionModal(host.state, me, ui.modal) });
       if (error) showError(error);
     };
     useUI.getState().set({
@@ -70,6 +75,7 @@ export class CompanionPresentation {
       const accepted = intent !== undefined && intent === this.pendingIntent;
       if (accepted || jump) this.pendingIntent = null;
       const newTurn = view.turn !== ui.view?.turn || view.currentPlayer !== ui.view.currentPlayer;
+      const resetModal = jump || (ui.modal === 'counter' && view.trade?.id !== ui.view?.trade?.id);
       const optional = !newTurn && !accepted ? optionalKind(ui.interaction) : null;
       const built = optional !== null && actor === me && action?.type === BUILD_ACTION[optional];
       const build = optional && !built ? optionalBuild(view, me, optional) : null;
@@ -78,7 +84,7 @@ export class CompanionPresentation {
       const focus = ui.boardFocus;
       ui.set({
         view,
-        modal: companionModal(view, me, jump ? null : ui.modal),
+        modal: companionModal(view, me, resetModal ? null : ui.modal),
         interaction,
         busy: this.pendingIntent !== null,
         boardFocus: !accepted && !jump && !newTurn && interaction.kind === ui.interaction.kind &&
@@ -92,18 +98,18 @@ export class CompanionPresentation {
     if (this.host.state === view) this.host.presented();
   }
 
-  private blocked(resyncing: boolean): string | null {
+  private blocked(): string | null {
     const online = useOnline.getState();
     if (this.host.spectator) return 'You are watching this game.';
     if (mySeat(online)?.away) return 'Take the helm';
-    if (resyncing || online.link !== 'open' || !this.host.readyToSubmit) return 'Wait for the latest table update.';
+    if (online.resyncing || online.link !== 'open' || !this.host.readyToSubmit) return 'Wait for the latest table update.';
     if (this.host.paused) return 'Clock paused';
     if (this.pendingIntent !== null || this.host.sending) return 'One moment: your last move is still on its way';
     return null;
   }
 
-  beginBuild(kind: BuildKind, resyncing = false) {
-    const error = this.blocked(resyncing);
+  beginBuild(kind: BuildKind) {
+    const error = this.blocked();
     if (error) return showError(error);
     const interaction = optionalBuild(this.host.state, this.me, kind);
     if (interaction) useUI.getState().set({ interaction, boardFocus: null, hoveredCost: null, error: null });
@@ -115,23 +121,23 @@ export class CompanionPresentation {
     ui.set({ interaction: IDLE, boardFocus: null });
   }
 
-  select(kind: NonNullable<UIStore['boardFocus']>['kind'], id: number, resyncing = false) {
-    if (this.blocked(resyncing)) return;
+  select(kind: NonNullable<UIStore['boardFocus']>['kind'], id: number) {
+    if (this.blocked()) return;
     const ui = useUI.getState();
     const spots = interactionSpots(ui.interaction);
     if (spots?.kind === kind && spots.ids.includes(id)) ui.set({ boardFocus: { kind, id }, error: null });
   }
 
-  confirmPlacement(resyncing = false) {
+  confirmPlacement() {
     const { interaction, boardFocus } = useUI.getState();
     const spots = interactionSpots(interaction);
     if (!boardFocus || spots?.kind !== boardFocus.kind || !spots.ids.includes(boardFocus.id)) return;
     const action = placementAction(interaction, boardFocus.id);
-    if (action) this.act(action, resyncing);
+    if (action) this.act(action);
   }
 
-  act(action: Action, resyncing = false): string | null {
-    let error = this.blocked(resyncing);
+  act(action: Action): string | null {
+    let error = this.blocked();
     if (!error && !ACTIONS.has(action.type)) error = 'This action is unavailable in Companion.';
     if (!error) {
       const result = this.host.submit(this.me, action);
@@ -148,7 +154,12 @@ export class CompanionPresentation {
   }
 
   reconnect() {
-    useUI.getState().set({ boardFocus: null });
+    // The old socket may have delivered an ack before its record reached the panel.
+    this.pendingIntent = null;
+    useUI.getState().set({
+      busy: false, boardFocus: null, endArmed: false,
+      modal: companionModal(this.host.state, this.me, null),
+    });
   }
 
   dispose() {

@@ -5,7 +5,6 @@ export const spanishCopy = {
   "Companion": "Compañero",
   "In the base game, Companion opens a 2D map when a move needs it.": "En el juego base, Compañero abre un mapa 2D cuando una jugada lo requiere.",
   "This game uses expansions and opens in Full.": "Esta partida usa expansiones y se abre en Completo.",
-  "Reopen in Full": "Reabrir en Completo",
   "This action is unavailable in Companion.": "Esta acción no está disponible en Compañero.",
   "Wait for the latest table update.": "Esperá a que se actualice la partida.",
   "Waiting for the table to confirm…": "Esperando la confirmación de la partida…",

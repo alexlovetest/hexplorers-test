@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { directCompanionRoom, setPlayerInterface, usePlayerInterface } from '../../src/app/playerInterface';
 import { CompanionPresentation, companionCanSkipRoads, companionModal, companionNeedsBoard } from '../../src/game/companion';
 import { EMPTY_ROOM, useOnline } from '../../src/online/store';
-import { applyAction, legalActions, legalSettlements, type DevCardType, type GameState } from '../../src/engine';
+import { applyAction, emptyCards, legalActions, legalSettlements, type DevCardType, type GameState } from '../../src/engine';
 import { interactionSpots, useUI } from '../../src/game/store';
 import { RoomClient } from '../../src/online/client';
 import { INFLIGHT_MS, RemoteHost, type Snap } from '../../src/online/remoteHost';
@@ -25,7 +25,7 @@ function remoteGame(prepare?: (state: GameState) => GameState) {
     snap,
     seats: [],
     send: (message) => {
-      table.hear(socket, message);
+      if (!socket.dropped) table.hear(socket, message);
       return true;
     },
     resync: vi.fn(),
@@ -225,7 +225,9 @@ describe('companion entry and presentation', () => {
     useOnline.getState().set({ link: 'open' });
     try {
       panel.presented(host.state);
-      expect(panel.act({ type: 'rollDice' }, true)).toBe('Wait for the latest table update.');
+      useOnline.getState().set({ resyncing: true });
+      expect(panel.act({ type: 'rollDice' })).toBe('Wait for the latest table update.');
+      useOnline.getState().set({ resyncing: false });
       expect(panel.act({ type: 'rollDice' })).toBeNull();
       expect(panel.act({ type: 'rollDice' })).toBe('One moment: your last move is still on its way');
       expect(table.received.filter((m) => m.t === 'act')).toHaveLength(1);
@@ -233,6 +235,53 @@ describe('companion entry and presentation', () => {
       expect(host.readyToSubmit).toBe(false);
       panel.presented(host.state);
       expect(host.readyToSubmit).toBe(true);
+    } finally {
+      panel.dispose();
+      host.dispose();
+    }
+  });
+
+  it('reopens a private decision after reconnecting without any new records', () => {
+    const { host, seat, socket } = remoteGame((initial) => ({
+      ...activeGame(initial), phase: 'discard', pendingDiscards: { 0: 1 },
+    }));
+    const panel = new CompanionPresentation(host, seat);
+    useOnline.getState().set({ link: 'open' });
+    try {
+      panel.presented(host.state);
+      expect(useUI.getState().modal).toBe('discard');
+      socket.dropped = true;
+      const move = { type: 'discard', resources: { ...emptyCards(), brick: 1 } } as const;
+      expect(panel.act(move)).toBeNull();
+      useUI.getState().set({ modal: null, endArmed: true }); // The dialog closes on submit.
+      expect(socket.outbox).toEqual([]);
+      host.onReconnect();
+      panel.reconnect();
+      expect(useUI.getState()).toMatchObject({ modal: 'discard', busy: false, endArmed: false });
+    } finally {
+      panel.dispose();
+      host.dispose();
+    }
+  });
+
+  it('requires the panel to commit a replacement snapshot at the same sequence', () => {
+    const { host, table, seat } = remoteGame();
+    const panel = new CompanionPresentation(host, seat);
+    useOnline.getState().set({ link: 'open' });
+    try {
+      panel.presented(host.state);
+      chooseMapDestination(panel);
+      const snap = table.connect(seat).outbox.shift() as Snap;
+      expect(snap.seq).toBe(host.lastSeq);
+      host.receive(snap);
+      expect(useUI.getState().boardFocus).toBeNull();
+      expect(host.readyToSubmit).toBe(false);
+      const { kind, ids } = interactionSpots(useUI.getState().interaction)!;
+      panel.select(kind, ids[0]);
+      expect(useUI.getState().boardFocus).toBeNull();
+      panel.presented(host.state);
+      expect(host.readyToSubmit).toBe(true);
+      chooseMapDestination(panel);
     } finally {
       panel.dispose();
       host.dispose();

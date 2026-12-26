@@ -72,8 +72,7 @@
   font-size: 0.8rem;
 }
 
-.companion-header .ghost,
-.companion-full {
+.companion-header .ghost {
   color: #fff6e6;
   background: #24475d;
   border: 1px solid #7592a0;
@@ -125,10 +124,6 @@
 .companion-status .paused-pill {
   position: static;
   translate: none;
-}
-
-.companion-full {
-  justify-self: start;
 }
 
 .companion-panel h2 {

@@ -860,7 +860,7 @@ class Session {
 
   /** Submit an action for the local player. Returns null on success, or an error message. */
   act(action: Action): string | null {
-    if (this.companion) return this.companion.act(action, this.room?.resyncing);
+    if (this.companion) return this.companion.act(action);
     if (!this.presenter) return 'No game in progress.';
     // (A move made while paused carries the game on: paused, it would be taken and then sit
     // frozen until P was pressed again.)

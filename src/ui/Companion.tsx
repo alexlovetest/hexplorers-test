@@ -1,6 +1,5 @@
 import { useLayoutEffect, useRef } from 'react';
 import { session } from '../app/session';
-import { setPlayerInterface } from '../app/playerInterface';
 import { Icon } from './Cards';
 import { projectorStatus } from '../game/projector';
 import { useUI } from '../game/store';
@@ -29,13 +28,14 @@ export default function Companion() {
   const clockPaused = useOnline((s) => !!s.timers?.paused);
   const seat = useOnline(mySeat);
   const link = useOnline((s) => s.link);
+  const resyncing = useOnline((s) => s.resyncing);
   const status = useRef<HTMLDivElement>(null);
   const opener = useRef<HTMLButtonElement | null>(null);
   const mapWasOpen = useRef(false);
   const readOnly = !!seat?.conceded;
-  const controlsBlocked = readOnly || !!seat?.away || link !== 'open';
+  const controlsBlocked = readOnly || !!seat?.away || link !== 'open' || resyncing;
   const mapOpen = !!view && !readOnly && !seat?.away && !room?.pause?.on && modal === null && interaction.kind !== 'idle';
-  const mapBlocked = controlsBlocked || session.room?.resyncing ? 'Wait for the latest table update.' : clockPaused ? 'Clock paused' : null;
+  const mapBlocked = controlsBlocked ? 'Wait for the latest table update.' : clockPaused ? 'Clock paused' : null;
   useLayoutEffect(() => {
     if (view) session.companion?.presented(view);
   }, [view]);
@@ -53,10 +53,6 @@ export default function Companion() {
   if (!view) return null;
   const { stage, player, phase: phaseLabel } = projectorStatus(view, room?.phase);
   const mine = view.players[me];
-  const openFull = () => {
-    setPlayerInterface('full');
-    location.reload();
-  };
   return (
     <div className="companion-screen">
       <main className="companion-panel" inert={modal !== null || mapOpen} onClickCapture={(event) => {
@@ -109,7 +105,6 @@ export default function Companion() {
             </div>
           </>
         )}
-        <button type="button" className="btn ghost companion-full" onClick={openFull}>{tr('Reopen in Full')}</button>
       </main>
       {mapOpen ? (
         <CompanionMap view={view} me={me} interaction={interaction} blocked={mapBlocked} />

@@ -35,6 +35,8 @@ export interface OnlineStore {
   code: string | null;
   watch: boolean;
   link: LinkState;
+  /** A new socket has yet to finish delivering the seat's recovered view. */
+  resyncing: boolean;
   /** Why the link closed for good (a room that doesn't exist, a seat handed to another device). */
   closedWhy: string | null;
   /** The seat went to another tab or device: this one can take it back. */
@@ -71,7 +73,7 @@ export interface OnlineStore {
 
 let ids = 1;
 
-export const EMPTY_ROOM = { code: null, watch: false, link: 'closed', closedWhy: null, rejoin: false, you: null, room: null, chat: [], timers: null, skew: 0, typing: {}, reactions: [], hailedAt: null, notices: [], handoff: null, upgrade: false, playing: false, twin: false, reveal: null } satisfies Omit<OnlineStore, 'set' | 'notice' | 'react'>;
+export const EMPTY_ROOM = { code: null, watch: false, link: 'closed', resyncing: false, closedWhy: null, rejoin: false, you: null, room: null, chat: [], timers: null, skew: 0, typing: {}, reactions: [], hailedAt: null, notices: [], handoff: null, upgrade: false, playing: false, twin: false, reveal: null } satisfies Omit<OnlineStore, 'set' | 'notice' | 'react'>;
 
 /** How long a reaction floats; at most this many at once (a busy table's are let go). */
 export const REACTION_MS = 1800;

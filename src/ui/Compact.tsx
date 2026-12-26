@@ -342,7 +342,7 @@ export function CompactActions({ companion = false }: { companion?: boolean }) {
   // Nothing in the sheet can be built: the button goes quiet (it still opens, to say what each lacks).
   const none = !why.build && !!(why.road && why.settlement && why.city && why.dev) && extras.every((b) => b.block);
   const build = (kind: 'road' | 'settlement' | 'city') => {
-    if (companion) session.companion?.beginBuild(kind, session.room?.resyncing);
+    if (companion) session.companion?.beginBuild(kind);
     else toggleBuild(kind);
   };
   const hotkey = (key: 'road' | 'house' | 'town' | 'card') => companion ? '' : bindHint(key, binds);

@@ -116,7 +116,7 @@ export function CompanionMap({ view, me, interaction, blocked }: { view: GameSta
   const optional = interaction.kind === 'city' || interaction.kind === 'settlement' || (interaction.kind === 'road' && !interaction.free);
   const canSkip = companionCanSkipRoads(view, me);
   const select = (kind: NonNullable<typeof spots>['kind'], id: number) => {
-    if (!blocked && !busy) session.companion?.select(kind, id, session.room?.resyncing);
+    if (!blocked && !busy) session.companion?.select(kind, id);
   };
   const cancel = () => {
     if (optional && !busy) session.companion?.cancelBuild();
@@ -159,7 +159,7 @@ export function CompanionMap({ view, me, interaction, blocked }: { view: GameSta
           {canSkip ? (
             <button type="button" className="btn gold" disabled={!!blocked || busy} onClick={() => session.act({ type: 'skipFreeRoads' })}>{tr('Continue without a road')}</button>
           ) : (
-            <button type="button" className="btn gold" disabled={!selected || !!blocked || busy} onClick={() => session.companion?.confirmPlacement(session.room?.resyncing)}>{tr('Confirm placement')}</button>
+            <button type="button" className="btn gold" disabled={!selected || !!blocked || busy} onClick={() => session.companion?.confirmPlacement()}>{tr('Confirm placement')}</button>
           )}
         </div>
       </footer>
