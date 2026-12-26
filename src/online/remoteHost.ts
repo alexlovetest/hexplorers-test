@@ -105,6 +105,7 @@ export class RemoteHost implements GameHost {
   /** The room's game is paused (a vote, everyone away): set by the room's client. */
   paused = false;
   onError: ((error: string) => void) | null = null;
+  onIntentInterrupted: ((intent: number, error?: string) => void) | null = null;
   readonly me: PlayerId | null;
   readonly initialEvents: GameEvent[];
   /** The game was under way when this client came in (a snapshot without the opening's events): its pieces are shown, not introduced. */
@@ -257,10 +258,12 @@ export class RemoteHost implements GameHost {
 
   /** One record: patched in, checked, and held for its turn. False when the view had to be asked for again. */
   private record(r: GameRecord): boolean {
-    if (r.ackN !== undefined) this.ack(r.ackN);
     if (this.desynced) return false;
     // (Already had: a resume's batch can overlap what came before the drop.)
-    if (r.seq <= this.seq) return true;
+    if (r.seq <= this.seq) {
+      if (r.ackN !== undefined) this.ack(r.ackN);
+      return true;
+    }
     if (r.seq !== this.seq + 1) {
       // A record went missing: the resume's batch brings it, and the ones after it.
       console.warn(`online: record ${this.seq + 1} missing (got ${r.seq}); resuming`);
@@ -278,10 +281,12 @@ export class RemoteHost implements GameHost {
       console.warn(`online: the view after record ${r.seq} doesn't match the room's; asking for it whole`);
       return this.lost();
     }
+    const intent = r.actor === this.me ? r.ackN : undefined;
+    if (r.ackN !== undefined) this.ack(r.ackN);
     this.view = next;
     this.seq = r.seq;
     this.latest = null;
-    const msg: HostMessage = { actor: r.actor, action: r.a as Action, events: r.e as WireEvent[] as GameEvent[], state: this.newest, seq: r.seq };
+    const msg: HostMessage = { actor: r.actor, action: r.a as Action, events: r.e as WireEvent[] as GameEvent[], state: this.newest, seq: r.seq, ...(intent !== undefined && { intent }) };
     this.held.push({ msg, wait: Math.max(0, r.wait ?? 0), waited: false });
     return true;
   }
@@ -403,7 +408,9 @@ export class RemoteHost implements GameHost {
     // `at`: the record the move was decided on (what you were shown), so the room can tell a move
     // made on news since overtaken.
     if (!this.o.send({ t: 'act', n, at: this.shownSeq, a })) return { ok: false, error: 'Not connected: trying to reconnect…' };
-    this.inflight = { n, key, timer: this.clock.setTimeout(() => this.clearInflight(n), INFLIGHT_MS) };
+    this.inflight = { n, key, timer: this.clock.setTimeout(() => {
+      if (this.clearInflight(n) !== undefined) this.onIntentInterrupted?.(n, 'The table hasn’t confirmed your move.');
+    }, INFLIGHT_MS) };
     return { ok: true };
   }
 
@@ -421,22 +428,25 @@ export class RemoteHost implements GameHost {
   }
 
   private nack(n: number, code: NackCode, error: string) {
-    if (this.inflight && this.inflight.n === n) this.clearInflight();
+    if (this.clearInflight(n) !== undefined) this.onIntentInterrupted?.(n);
     // (Out of order: a move the room already had, or one past the game's end. Nothing a person did wrong.)
     if (code === 'order') return;
     this.onError?.(nackText(code, error));
   }
 
-  private clearInflight(n?: number) {
+  private clearInflight(n?: number): number | undefined {
     if (!this.inflight || (n !== undefined && this.inflight.n !== n)) return;
+    const intent = this.inflight.n;
     this.clock.clearTimeout(this.inflight.timer);
     this.inflight = null;
+    return intent;
   }
 
   /** A new socket opened after a drop: any unacked move sent on the old socket is gone (or acked below). */
   onReconnect(ackN?: number) {
     if (ackN !== undefined) this.n = Math.max(this.n, ackN);
-    this.clearInflight();
+    const intent = this.clearInflight();
+    if (intent !== undefined) this.onIntentInterrupted?.(intent);
     // The room starts a fresh socket memo with seen = -1: tell it what this client already showed.
     this.seenSeq = -1;
     if (this.started && !this.disposed) this.reportSeen();
@@ -450,6 +460,10 @@ export class RemoteHost implements GameHost {
   /** A move is on its way and unanswered. */
   get sending() {
     return this.inflight !== null;
+  }
+
+  get pendingIntent() {
+    return this.inflight?.n ?? null;
   }
 
   // ------------------------------------------------------------------ the seats

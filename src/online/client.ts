@@ -325,7 +325,6 @@ export class RoomClient {
       }
       case 'timers':
         this.timers(m.timers);
-        if (this.host) this.host.paused = this.pausedOn || !!m.timers.paused;
         return;
       case 'notice': {
         const name = m.seat === undefined ? undefined : st.room?.seats.find((s) => s.seat === m.seat && s.kind !== 'open')?.name || this.names.get(m.seat);
@@ -407,6 +406,7 @@ export class RoomClient {
   }
 
   private timers(t: NonNullable<Extract<ServerMsg, { t: 'timers' }>['timers']>) {
+    if (this.host) this.host.paused = this.pausedOn || !!t.paused;
     useOnline.getState().set({ timers: t, skew: t.now - Date.now() });
   }
 

@@ -23,6 +23,8 @@ export interface HostMessage {
   state: GameState;
   /** The room's record number (online only): the presenter reports it once shown (GameHost.presented). */
   seq?: number;
+  /** The local intent confirmed by this record (online only). */
+  intent?: number;
   /**
    * The view has jumped to `state` without its events (a resync far behind): the board is set to
    * it at once rather than played out.

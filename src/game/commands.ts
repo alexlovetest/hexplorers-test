@@ -1,14 +1,44 @@
 // Player commands shared by the HUD buttons and keyboard shortcuts.
 
-import { CARDS, canAfford, canUndo, devCardsInGame, isPairedTurn, legalCities, legalRoads, legalSettlements, type Action, type Card, type GameState, type Resource } from '../engine';
+import { CARDS, canAfford, canUndo, devCardsInGame, isPairedTurn, legalCities, legalRoads, legalRobberHexes, legalSettlements, legalSetupRoads, legalSetupSettlements, type Action, type Card, type GameState, type PlayerId, type Resource } from '../engine';
 import { musterDeckInPlay } from '../engine/modules/invasion/raids';
-import { MAIN_HINT, PAIRED_HINT, mainHint, useUI } from './store';
+import { MAIN_HINT, PAIRED_HINT, mainHint, useUI, type Interaction } from './store';
 import { extraBuilds, type ExtraBuildKey } from './builds';
 import { spotOf } from './moduleActions';
 import { session } from '../app/session';
 import { sfx } from '../audio/sfx';
 
 export type BuildKind = 'road' | 'settlement' | 'city';
+
+export const BUILD_ACTION = { road: 'buildRoad', settlement: 'buildSettlement', city: 'buildCity' } as const;
+
+export function buildSpots(view: GameState, me: PlayerId, kind: BuildKind): number[] {
+  if (kind === 'road') return legalRoads(view, me);
+  return kind === 'settlement' ? legalSettlements(view, me) : legalCities(view, me);
+}
+
+export function requiredBoardInteraction(view: GameState, me: PlayerId): Extract<Interaction, { kind: 'setupSettlement' | 'setupRoad' | 'road' | 'robber' }> | null {
+  if (view.currentPlayer !== me || view.pending.length) return null;
+  switch (view.phase) {
+    case 'setupSettlement': return { kind: 'setupSettlement', spots: legalSetupSettlements(view) };
+    case 'setupRoad': return { kind: 'setupRoad', spots: legalSetupRoads(view) };
+    case 'moveRobber': return { kind: 'robber', hexes: legalRobberHexes(view) };
+    case 'roadBuilding': return { kind: 'road', spots: legalRoads(view, me), free: true };
+    default: return null;
+  }
+}
+
+export function placementAction(it: Interaction, id: number): Action | null {
+  switch (it.kind) {
+    case 'setupSettlement': return { type: 'placeSetupSettlement', vertex: id };
+    case 'setupRoad': return { type: 'placeSetupRoad', edge: id };
+    case 'settlement':
+    case 'city': return { type: BUILD_ACTION[it.kind], vertex: id };
+    case 'road': return { type: it.free ? 'placeFreeRoad' : BUILD_ACTION.road, edge: id };
+    case 'robber': return { type: 'moveRobber', hex: id };
+    default: return null;
+  }
+}
 
 /**
  * The card the build bar sells in this game: a development card, or with Invasion alone a muster
@@ -53,7 +83,7 @@ export function toggleBuild(kind: BuildKind) {
   const a = availability();
   if (!a?.[kind]) return;
   sfx.play('click');
-  const spots = kind === 'road' ? legalRoads(view, me) : kind === 'settlement' ? legalSettlements(view, me) : legalCities(view, me);
+  const spots = buildSpots(view, me, kind);
   // (The status line gives way to what to tap, which the dock or the actions say.)
   store.set({ interaction: { kind, spots }, hoveredCost: null, hint: store.hint === MAIN_HINT || store.hint === PAIRED_HINT ? '' : store.hint });
   session.presenter?.syncMarkers();

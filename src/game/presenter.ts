@@ -14,12 +14,6 @@ import {
   devCardsInGame,
   playableDevCards,
   legalActions,
-  legalCities,
-  legalRoads,
-  legalRobberHexes,
-  legalSettlements,
-  legalSetupRoads,
-  legalSetupSettlements,
   hexGrants,
   longestRoadEdges,
   numbersOf,
@@ -46,6 +40,7 @@ import type { GameHost, HostMessage } from './host';
 import { BOT_PACE, MAIN_HINT, PAIRED_HINT, animSpeed, animatorSpeed, emptyCounts, interactionSpots, showError, useUI, type Flight, type Interaction, type UIStore } from './store';
 import { decisionFor, moduleActions, refreshedPick, spotOf, stagedStep } from './moduleActions';
 import { decisionText } from './decisions';
+import { buildSpots, requiredBoardInteraction } from './commands';
 import { handPick } from './handPicks';
 import { autoAnswer } from './pacing';
 import { presentedRoll } from './dice';
@@ -565,6 +560,7 @@ export class Presenter {
     const pick = this.refreshPick(s, interaction);
     const owed = decisionFor(s, me);
     const top = s.pending[s.pending.length - 1];
+    const required = requiredBoardInteraction(s, me);
     if (owed) {
       // A decision an expansion has left you owing comes before anything else (ModuleControls offers its answers).
       interaction = pick;
@@ -575,18 +571,16 @@ export class Presenter {
     } else if (s.phase === 'endOfTurn') {
       interaction = { kind: 'idle' };
       hint = 'The turn is ending…';
-    } else if (s.phase === 'setupSettlement' && mine) {
-      interaction = { kind: 'setupSettlement', spots: legalSetupSettlements(s) };
-      hint = s.setupRound === 1 ? 'Place your first house' : 'Place your second house — it collects starting resources';
-    } else if (s.phase === 'setupRoad' && mine) {
-      interaction = { kind: 'setupRoad', spots: legalSetupRoads(s) };
-      hint = 'Place a road next to your new house';
-    } else if (s.phase === 'moveRobber' && mine) {
-      interaction = { kind: 'robber', hexes: legalRobberHexes(s) };
-      hint = 'Move the robber to any other hex';
-    } else if (s.phase === 'roadBuilding' && mine) {
-      interaction = { kind: 'road', spots: legalRoads(s, me), free: true };
-      hint = message('freeRoads', { count: s.freeRoadsLeft });
+    } else if (required) {
+      interaction = required;
+      switch (required.kind) {
+        case 'setupSettlement':
+          hint = s.setupRound === 1 ? 'Place your first house' : 'Place your second house — it collects starting resources';
+          break;
+        case 'setupRoad': hint = 'Place a road next to your new house'; break;
+        case 'robber': hint = 'Move the robber to any other hex'; break;
+        case 'road': hint = message('freeRoads', { count: s.freeRoadsLeft }); break;
+      }
     } else if (s.phase === 'steal' && mine) {
       interaction = { kind: 'idle' };
       modal = 'steal';
@@ -607,7 +601,7 @@ export class Presenter {
       // A build mode carries on with its spots worked out afresh (a trade may have changed what's
       // affordable, a road what's reachable); one with nothing left to place ends.
       if (interaction.kind === 'road' || interaction.kind === 'settlement' || interaction.kind === 'city') {
-        const spots = interaction.kind === 'road' ? legalRoads(s, me) : interaction.kind === 'settlement' ? legalSettlements(s, me) : legalCities(s, me);
+        const spots = buildSpots(s, me, interaction.kind);
         const cost = COSTS[interaction.kind];
         const afford = RESOURCES.every((r) => s.players[me].hand[r] >= cost[r]);
         interaction = spots.length && afford ? { kind: interaction.kind, spots } : { kind: 'idle' };

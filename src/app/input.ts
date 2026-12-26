@@ -13,7 +13,7 @@ import { interactionSpots, useUI } from '../game/store';
 import { spotOf, stagedAsk, stagedStep } from '../game/moduleActions';
 import { segDist } from '../render/board/layout';
 import { sfx } from '../audio/sfx';
-import { cancelPlacement, quickBuildAt, quickSpots, toggleBuild } from '../game/commands';
+import { cancelPlacement, placementAction, quickBuildAt, quickSpots, toggleBuild } from '../game/commands';
 import { explain, missReason } from '../ui/why';
 import { seenHex } from '../game/hexView';
 import type { GameState } from '../engine';
@@ -402,23 +402,15 @@ export class BoardInput {
     let err: string | null = null;
     switch (it.kind) {
       case 'setupSettlement':
-        err = this.presenter.act({ type: 'placeSetupSettlement', vertex: id });
-        break;
       case 'setupRoad':
-        err = this.presenter.act({ type: 'placeSetupRoad', edge: id });
-        break;
       case 'settlement':
-        err = this.presenter.act({ type: 'buildSettlement', vertex: id });
-        break;
       case 'city':
-        err = this.presenter.act({ type: 'buildCity', vertex: id });
-        break;
       case 'road':
-        err = this.presenter.act(it.free ? { type: 'placeFreeRoad', edge: id } : { type: 'buildRoad', edge: id });
+      case 'robber': {
+        const action = placementAction(it, id);
+        if (action) err = this.presenter.act(action);
         break;
-      case 'robber':
-        err = this.presenter.act({ type: 'moveRobber', hex: id });
-        break;
+      }
       case 'pick': {
         if (it.chosen) {
           // A staged pick: the spot joins the stage under way, and the move is made once every stage is chosen.
