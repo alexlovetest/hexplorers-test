@@ -3,7 +3,8 @@
 ## 0.4.0 · En desarrollo
 
 - Refactorizada la sesión de sala para compartir la conexión y el estado filtrado por asiento. El usuario confirmó visualmente Completo 2D, Completo 3D y proyector tras la refactorización.
-- Añadida la vista previa de Compañero para el juego base, con preferencia local, entrada directa sin GPU y panel móvil bilingüe de mano, turno, costes y comercio. Las acciones de tablero requieren Completo. [Progreso y validación](PROGRESS.md)
+- Añadido Compañero para el juego base, con preferencia local antes de iniciar, entrada directa sin GPU, panel móvil bilingüe y mapa 2D bajo demanda para las acciones espaciales.
+- Reforzada la recuperación de jugadas y ofertas de Compañero tras una desconexión. Si ya existe una escena 3D, su renderizado se suspende al entrar en Compañero. La validación de la etapa 4 sigue en curso. [Progreso y mediciones](PROGRESS.md)
 
 ## 0.3.0 · Modo proyector
 
