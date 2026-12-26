@@ -69,8 +69,9 @@ export class FakeRoom {
   readonly initialEvents: GameEvent[];
 
   /** `crewOnly`: the crew plays every seat (a client only watches its seat's view). */
-  constructor(options: { seed: number; layout?: 'random' | 'beginner'; crewOnly?: boolean }, readonly clock = stillClock()) {
-    const seats = options.crewOnly ? CREW.map((s) => ({ ...s, isBot: true, difficulty: 'normal' as const })) : CREW;
+  constructor(options: { seed: number; layout?: 'random' | 'beginner'; crewOnly?: boolean; humanSeats?: readonly PlayerId[] }, readonly clock = stillClock()) {
+    const humans = options.crewOnly ? [] : options.humanSeats ?? [0];
+    const seats = CREW.map((s, seat) => ({ ...s, isBot: !humans.includes(seat) }));
     this.host = new LocalHost(seats, { seed: options.seed, layout: options.layout ?? 'random' }, clock);
     this.initialEvents = this.host.initialEvents;
     this.host.subscribe((m) => this.broadcast(m.actor!, m.action!, m.events));

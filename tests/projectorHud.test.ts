@@ -7,6 +7,7 @@ import { projectorModuleLine, projectorStatus } from '../src/game/projector';
 import { useUI } from '../src/game/store';
 import { formatMessage, setLanguage, translateCopy, useLanguage, type Language } from '../src/i18n';
 import { PlayerPanels, TopRight } from '../src/ui/Hud';
+import { ProjectorBoardControls, ResetViewButton } from '../src/ui/BoardControls';
 import { RollIndicator } from '../src/ui/Dice';
 import { ProjectorStatus } from '../src/ui/online/Overlays';
 import { FOUR } from './helpers';
@@ -19,6 +20,7 @@ vi.mock('../src/game/store', async (original) => {
 });
 vi.mock('../src/app/session', () => ({ session: { avatars: [-1, -1, -1, -1] } }));
 vi.mock('../src/app/viewMode', () => ({ resetCurrentView: vi.fn(), toggleView: vi.fn() }));
+vi.mock('../src/ui/FlatBoard', () => ({ ViewToggle: () => null }));
 vi.mock('../src/ui/Morph', () => ({ Morph: ({ children }: { children: unknown }) => children }));
 
 const projector = { code: 'KQ7M4P', watch: true, projector: true, freeChat: false };
@@ -76,7 +78,8 @@ describe('public projector HUD', () => {
     expect(seats).toContain('Ruta más larga');
     expect(seats).toContain('Ejército más grande');
     expect(seats).not.toContain('you-tag');
-    const supply = renderToStaticMarkup(createElement(TopRight));
+    const props = { boardControls: createElement(ProjectorBoardControls), resetView: createElement(ResetViewButton) };
+    const supply = renderToStaticMarkup(createElement(TopRight, props));
     expect(supply).toContain('en la reserva');
     expect(supply).toContain('Últimos acontecimientos');
     expect(supply).toContain(`${view.players[0].name} construyó un barco`);
@@ -86,7 +89,7 @@ describe('public projector HUD', () => {
     expect(supply).toContain('aria-label="Girar a la izquierda"');
 
     useUI.getState().set({ online: { ...projector, projector: false } });
-    const watcher = renderToStaticMarkup(createElement(TopRight));
+    const watcher = renderToStaticMarkup(createElement(TopRight, props));
     expect(watcher).toContain('uncounted');
     expect(watcher).toContain('chat-btn');
     expect(watcher).not.toContain('Últimos acontecimientos');

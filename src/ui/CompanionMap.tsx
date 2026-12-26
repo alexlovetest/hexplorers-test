@@ -151,8 +151,8 @@ export function CompanionMap({ view, me, interaction, blocked }: { view: GameSta
         )}
         <div className="companion-map-confirm">
           <div role="status">
-            {busy ? tr('Waiting for the table to confirm…')
-              : blocked ? tr(blocked)
+            {blocked ? tr(blocked)
+              : busy ? tr('Waiting for the table to confirm…')
                 : selected ? targetName(view.board, selected.kind, selected.id, tr)
                   : canSkip ? tr('No free road can be placed.') : tr('Choose a marked destination.')}
           </div>

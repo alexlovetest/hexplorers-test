@@ -12,12 +12,12 @@ import { FakeRoom } from './fakeRoom';
 vi.mock('../../src/online/client', () => ({ RoomClient: vi.fn() }));
 vi.mock('../../src/app/viewMode', () => ({ resetView: vi.fn() }));
 
-function remoteGame(prepare?: (state: GameState) => GameState) {
-  const table = new FakeRoom({ seed: 7, layout: prepare ? 'beginner' : 'random' });
+function remoteGame(prepare?: (state: GameState) => GameState, player?: number) {
+  const table = new FakeRoom({ seed: 7, layout: prepare ? 'beginner' : 'random', humanSeats: player === undefined ? undefined : [0, player] });
   table.host.state = prepare ? prepare(table.state) : {
     ...table.state, currentPlayer: 0, firstPlayer: 0, setupOrder: [0, 1, 2, 3, 3, 2, 1, 0],
   };
-  const seat = table.state.currentPlayer;
+  const seat = player ?? table.state.currentPlayer;
   const socket = table.connect(seat);
   const snap = socket.outbox.shift() as Snap;
   const host = new RemoteHost({
@@ -282,6 +282,47 @@ describe('companion entry and presentation', () => {
       panel.presented(host.state);
       expect(host.readyToSubmit).toBe(true);
       chooseMapDestination(panel);
+    } finally {
+      panel.dispose();
+      host.dispose();
+    }
+  });
+
+  it.each(['gb', 'snap'] as const)('drops a draft for an offer replaced during a %s resume', (recovery) => {
+    const { host, table, seat, socket } = remoteGame(activeGame, 1);
+    const panel = new CompanionPresentation(host, seat);
+    useOnline.getState().set({ link: 'open' });
+    try {
+      panel.presented(host.state);
+      const offer = { type: 'offerTrade', give: { ...emptyCards(), brick: 1 }, get: emptyCards(), to: [seat] } as const;
+      const propose = () => table.host.submit(0, { ...offer, to: [seat] });
+      expect(propose().ok).toBe(true);
+      host.receive(socket.outbox.shift()!);
+      panel.presented(host.state);
+      const old = host.state.trade!.id;
+      useUI.getState().set({ modal: 'counter' });
+
+      socket.dropped = true;
+      useOnline.getState().set({ link: 'reconnecting' });
+      expect(table.host.submit(0, { type: 'cancelTrade', offer: old }).ok).toBe(true);
+      expect(propose().ok).toBe(true);
+      useOnline.getState().set({ link: 'open', resyncing: true });
+      host.onReconnect();
+      panel.reconnect();
+      expect(panel.act({ type: 'respondTrade', offer: old, accept: false })).toBe('Wait for the latest table update.');
+      table.resume(socket, recovery === 'gb' ? host.resumeInfo() : null);
+      expect(socket.outbox[0]?.t).toBe(recovery);
+      host.receive(socket.outbox.shift()!, { catchUp: true });
+      panel.presented(host.state);
+      useOnline.getState().set({ resyncing: false });
+
+      expect(useUI.getState().modal).toBeNull();
+      expect(host.state.trade!.id).not.toBe(old);
+      expect(panel.act({ type: 'respondTrade', offer: old, accept: false })).toMatch(/offer was replaced/);
+      expect(table.answers).toEqual([]);
+      expect(panel.act({ type: 'respondTrade', offer: host.state.trade!.id, accept: false })).toBeNull();
+      host.receive(socket.outbox.shift()!);
+      expect(host.state.trade?.responses[seat]).toBe('rejected');
     } finally {
       panel.dispose();
       host.dispose();

@@ -1,6 +1,6 @@
 // Compare player links on a running production multiplayer server in a real Chromium browser.
 // CHROME_PATH=/path/to/chrome ONLINE_URL=http://127.0.0.1:8787 node scripts/checks/companion-gpu.mjs
-// Each mode opens the same kind of room from its player link. Companion also starts and reopens a game and places pieces on its map.
+// Pass --session for the mixed game and reconnection, or --perf for timing and renderer suspension.
 // Full is a positive control with its default backend and with the app’s WebGL option.
 
 import assert from 'node:assert/strict';
@@ -12,7 +12,7 @@ assert.equal(origin.protocol, 'http:', 'Use the local HTTP multiplayer pilot.');
 assert.ok(['127.0.0.1', 'localhost', '[::1]'].includes(origin.hostname), 'Use a loopback server.');
 const timeout = 180_000;
 
-function instrument({ mode, identity, appOrigin }) {
+function instrument({ mode, identity, appOrigin, language = 'en' }) {
   if (location.origin !== appOrigin) return;
   const calls = {};
   const hooks = {};
@@ -44,24 +44,49 @@ function instrument({ mode, identity, appOrigin }) {
   watch(globalThis.GPUAdapter?.prototype, 'requestDevice', 'GPUAdapter.requestDevice');
   watch(globalThis.GPUCanvasContext?.prototype, 'configure', 'GPUCanvasContext.configure');
 
+  const draws = { frames: 0, lastFrame: null };
+  const raf = window.requestAnimationFrame.bind(window);
+  let frame = null;
+  window.requestAnimationFrame = (callback) => raf((time) => {
+    frame = time;
+    callback(time);
+  });
+  for (const key of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced']) {
+    const proto = globalThis.WebGL2RenderingContext?.prototype;
+    const original = proto?.[key];
+    if (!original) continue;
+    Object.defineProperty(proto, key, { configurable: true, writable: true, value(...args) {
+      if (frame !== null && draws.lastFrame !== frame) {
+        draws.lastFrame = frame;
+        draws.frames++;
+      }
+      return Reflect.apply(original, this, args);
+    } });
+  }
+
   window.__companionGpuCheck = {
     calls,
     hooks,
+    draws,
     secureContext: isSecureContext,
     webgpuExposed: typeof navigator.gpu !== 'undefined',
   };
-  localStorage.setItem('exploratory.language', 'en');
+  localStorage.setItem('exploratory.language', language);
   if (mode === 'companion') localStorage.setItem('exploratory.playerInterface', 'companion');
-  sessionStorage.setItem('exploratory.online.localGuest', JSON.stringify({ ...identity, guest: true }));
+  if (identity) sessionStorage.setItem('exploratory.online.localGuest', JSON.stringify({ ...identity, guest: true }));
 }
 
-async function createRoom(request) {
-  const guest = await request.post('/api/guest', { data: { name: 'GPU check' } });
+async function createGuest(request, name) {
+  const guest = await request.post('/api/guest', { data: { name } });
   assert.equal(guest.status(), 201, 'The pilot should create a synthetic guest.');
-  const identity = await guest.json();
+  return guest.json();
+}
+
+async function createRoom(request, settings = {}, name = 'GPU check') {
+  const identity = await createGuest(request, name);
   const room = await request.post('/api/rooms', {
     headers: { authorization: `Bearer ${identity.token}` },
-    data: { settings: { seats: 3, layout: 'random', botsFill: true, modules: [] } },
+    data: { settings: { seats: 3, layout: 'random', botsFill: true, modules: [], ...settings } },
   });
   assert.equal(room.status(), 201, 'The pilot should create a base-game room.');
   const { code } = await room.json();
@@ -84,6 +109,7 @@ function assertNoGraphics(result, phase) {
   }
   assert.deepEqual(result.calls, {}, `Graphics requested in ${phase}.`);
   assert.deepEqual(result.graphicsModules, [], `Graphics modules loaded in ${phase}.`);
+  assert.equal(result.draws.frames, 0, `3D frames drawn in ${phase}.`);
 }
 
 async function placeSetup(page) {
@@ -285,15 +311,22 @@ const browser = await chromium.launch({
 });
 try {
   console.log(`Chromium ${browser.version()}`);
-  const failures = [];
-  for (const [mode, forceWebGL] of [['companion', false], ['full', false], ['full', true]]) {
-    try {
-      await measure(browser, mode, forceWebGL);
-    } catch (error) {
-      failures.push(error);
+  if (process.argv.includes('--session') || process.argv.includes('--perf')) {
+    const { checkCompanionSession, compareStarts } = await import('./companion-session.mjs');
+    const options = { browser, origin, createGuest, createRoom, instrument, assertNoGraphics };
+    if (process.argv.includes('--perf')) await compareStarts(options);
+    if (process.argv.includes('--session')) await checkCompanionSession(options);
+  } else {
+    const failures = [];
+    for (const [mode, forceWebGL] of [['companion', false], ['full', false], ['full', true]]) {
+      try {
+        await measure(browser, mode, forceWebGL);
+      } catch (error) {
+        failures.push(error);
+      }
     }
+    if (failures.length) throw new AggregateError(failures, 'The browser comparison did not pass.');
   }
-  if (failures.length) throw new AggregateError(failures, 'The browser comparison did not pass.');
 } finally {
   await browser.close();
 }
