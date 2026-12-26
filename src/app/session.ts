@@ -1,8 +1,5 @@
-// Owns the persistent 3D world and the current game (host, board view,
-// presenter, input). The React UI talks to the game only through here. A game
-// is local (start: LocalHost, the crew, saves) or online (join: the room's
-// harbour, then a RemoteHost once it sets sail; the room keeps the game, so
-// nothing is saved here).
+// Owns the persistent 3D world, the board presentation and local games and saves.
+// OnlineSession handles room navigation and lends this presentation the room's RemoteHost.
 
 import type { CustomMap } from '../engine/maps/custom';
 import { Rng, createGame, dealBoard, seedFrom, type Action, type BoardSpec, type GameState, type GameOptions, type Knobs, type ModuleId, type PlayerColor, type PlayerId } from '../engine';
@@ -13,7 +10,7 @@ import { LocalHost, type GameHost, type SeatConfig } from '../game/host';
 import type { RoomClient } from '../online/client';
 import type { RemoteHost } from '../online/remoteHost';
 import type { Presenter } from '../game/presenter';
-import { BOT_PACE, INTRO_RUSH, animSpeed, animatorSpeed, showError, switchPresentationSettings, useUI, type Settings } from '../game/store';
+import { INTRO_RUSH, animatorSpeed, showError, switchPresentationSettings, useUI, type Settings } from '../game/store';
 import { SaveUnusable, clearSave, loadLastGame, ownsSave, watchSave, writeLastGame, writeSave, type SavedGame } from '../game/save';
 import { addEvents, emptyStats, type GameStats } from '../game/stats';
 import type { BoardInput, HoverInfo } from './input';
@@ -28,6 +25,9 @@ import { isProjectorProfile } from './presentationStorage';
 import { switchPresentationLanguage } from '../i18n';
 import { applyVolume } from '../audio/mute';
 import { BUILD } from '../net/build';
+import { showRoomInUrl } from '../online/links';
+import { OnlineSession } from '../online/session';
+import { useOnline } from '../online/store';
 
 export interface NewGameConfig {
   name: string;
@@ -130,10 +130,23 @@ function gameOptions(cfg: NewGameConfig, seed: number, saved?: SavedGame, replay
 class Session {
   world: World | null = null;
   host: GameHost | null = null;
-  /** The online room this tab is in, from joining it (its harbour) until leaving it. */
-  room: RoomClient | null = null;
-  /** You conceded the seat you hold in that room's game: the crew sails it, and you watch. */
-  private conceded = false;
+  private online = new OnlineSession({
+    selectProfile: (projector) => this.switchPresentation(projector),
+    onGame: (room, host) => void this.play(room, host),
+    onConcessionChanged: (host) => {
+      if (this.host === host) this.presenter?.updateInteraction(host.state);
+    },
+    onReconnect: (host) => {
+      if (this.host === host) this.presenter?.onReconnect();
+    },
+    onClosed: (room, why) => void this.onlineClosed(room, why),
+    onLeave: (host) => this.stopOnlineOpening(host),
+  });
+
+  get room() {
+    return this.online.room;
+  }
+
   view: BoardView | null = null;
   presenter: Presenter | null = null;
   input: BoardInput | null = null;
@@ -699,108 +712,27 @@ class Session {
 
   // ------------------------------------------------------------------ online
 
-  /**
-   * Go aboard an online room (a code typed in, a room just made, a /r/CODE link): its harbour
-   * opens, and the island rises once the host sets sail. `watch`: from the quay, without a seat.
-   * `seat`: a handed-off seat's token, from a link's fragment. The online code is a chunk of its
-   * own, fetched here: a solo player never loads it.
-   */
-  async join(code: string, o: { watch?: boolean; projector?: boolean; seat?: string } = {}) {
-    const [{ RoomClient }, { showRoomInUrl }] = await Promise.all([import('../online/client'), import('../online/links')]);
-    this.leaveRoom(true);
-    const projector = !!o.projector;
-    this.switchPresentation(projector);
-    const watch = projector || !!o.watch;
-    const link = { code, watch, projector };
-    let myRoomSeat: PlayerId | null = null;
-    let roomSeats: readonly { seat: PlayerId; kind: string }[] = [];
-    let lastChatBell = 0;
-    const room: RoomClient = new RoomClient(
-      code,
-      { watch, projector, seatToken: o.seat },
-      {
-        onGame: (host) => void this.play(room, host),
-        onRoom: (info, you) => {
-          myRoomSeat = you?.seat ?? null;
-          roomSeats = info.seats;
-          const on = useUI.getState().online;
-          if (!on || this.room !== room) return;
-          // (Free text where the room allows it, your papers do and you hold a seat; the room enforces it all.)
-          const points = info.results ? info.seats.map((x) => info.results!.standings.find((r) => r.seat === x.seat)?.points ?? 0) : undefined;
-          const next = { ...on, freeChat: info.settings.freeChat && !you?.quick && !watch && you?.seat !== null, rated: info.settings.rated, points };
-          if (next.freeChat !== on.freeChat || next.rated !== on.rated || next.points?.join() !== on.points?.join()) useUI.getState().set({ online: next });
-          // Conceded: from here the seat is the crew's, and you watch it sail (nothing prompts for it).
-          const mine = you?.seat == null ? null : info.seats.find((x) => x.seat === you.seat);
-          const gaveUp = !!mine?.conceded;
-          if (gaveUp !== this.conceded) {
-            this.conceded = gaveUp;
-            if (this.host && this.presenter) this.presenter.updateInteraction(this.host.state);
-          }
-        },
-        onChat: (l) => {
-          if (this.room !== room) return;
-          const st = useUI.getState();
-          st.pushChat(l);
-          // A soft bell for incoming human chat when chat isn't muted (rate-limited so a burst stays calm).
-          const sender = l.player >= 0 ? roomSeats.find((x) => x.seat === l.player) : undefined;
-          if (sender?.kind === 'human' && l.player !== myRoomSeat && !st.settings.chatMuted) {
-            const now = Date.now();
-            if (now - lastChatBell > 1500) {
-              lastChatBell = now;
-              sfx.play('bell', { volume: 0.36, rate: 1.15 });
-            }
-          }
-        },
-        // (The table's anchor is everyone's: the paused pill and the menu say so, and Carry on lifts it.)
-        onPaused: (on) => this.room === room && useUI.getState().set({ paused: on }),
-        onReconnect: () => this.room === room && this.presenter?.onReconnect(),
-        // Put ashore, the seat taken up elsewhere, or the room gone: the harbour's card says why
-        // (and, for a seat that moved to another tab, offers it back). From the table, the island
-        // sinks first.
-        onClosed: (why) => {
-          if (this.room !== room) return;
-          // (Closed while its island is still rising, from the harbour: that stops, and the harbour says why.)
-          if (useUI.getState().screen !== 'game') {
-            if (this.host) this.end();
-            return;
-          }
-          void (async () => {
-            const { useOnline } = await import('../online/store');
-            const rejoin = useOnline.getState().rejoin;
-            await this.quitToTitle(projector);
-            useOnline.getState().set({ code, watch, closedWhy: why, rejoin });
-            useUI.getState().set({ screen: 'harbour', online: { ...link, freeChat: false } });
-            if (projector) showRoomInUrl(link);
-          })();
-        },
-      },
-    );
-    this.room = room;
-    this.conceded = false;
-    // (The bots' think times as their pauses would be here: the pace setting over the animation speed.)
-    room.waitScale = () => BOT_PACE[useUI.getState().settings.botPace] / Math.max(0.25, animSpeed());
-    useUI.getState().set({ screen: 'harbour', modal: null, online: { ...link, freeChat: false }, chat: [], chatUnread: 0 });
-    showRoomInUrl(link);
-    await room.open();
+  join(code: string, options?: Parameters<OnlineSession['join']>[1]) {
+    return this.online.join(code, options);
   }
 
-  /** The room has set sail (or was at sea when you came aboard): raise its island and play it through its host. */
+  /** The room has started: attach its existing host to the island and presenter. */
   private async play(room: RoomClient, host: RemoteHost) {
     try {
       await loadGameParts();
     } catch (e) {
+      if (!this.online.isCurrent(room)) return;
       console.error('could not load the game', e);
       useUI.getState().set({ error: 'The game couldn’t be loaded: check your connection and reload the page.' });
       return;
     }
-    if (this.room !== room) return;
+    if (!this.online.isCurrent(room)) return;
     this.end();
     this.replaying = null;
     const gen = ++this.gen;
     this.host = host;
-    // (On the quay there is no seat: seat 0's view is drawn, and nothing prompts for it.)
+    // On the quay there is no seat to prompt. Seat 0 is the scene's reference.
     this.me = host.me ?? 0;
-    const { useOnline } = await import('../online/store');
     const seats = useOnline.getState().room?.seats ?? [];
     this.avatars = host.state.players.map((p) => seats.find((x) => x.seat === p.id)?.avatar ?? -1);
     this.stats = emptyStats();
@@ -809,6 +741,26 @@ class Session {
     useUI.getState().set({ replay: null, loading: { label: 'Setting sail', progress: 0.04 } });
     if (this.world) this.world.animator.speed = animatorSpeed();
     await this.raise(host, gen, { resumed: host.resumed, keepChat: true });
+  }
+
+  private stopOnlineOpening(host: RemoteHost) {
+    if (this.host === host && useUI.getState().screen !== 'game') this.end();
+  }
+
+  /** Keep the existing outro and closed-room card when the connection is closed for good. */
+  private async onlineClosed(room: RoomClient, why: string) {
+    if (useUI.getState().screen !== 'game') {
+      if (room.host) this.stopOnlineOpening(room.host);
+      return;
+    }
+    const { code, watch, projector } = room;
+    const { rejoin } = useOnline.getState();
+    await this.quitToTitle(projector);
+    if (this.room) return;
+    useOnline.getState().set({ code, watch, closedWhy: why, rejoin });
+    const link = { code, watch, projector };
+    useUI.getState().set({ screen: 'harbour', online: { ...link, freeChat: false } });
+    if (projector) showRoomInUrl(link);
   }
 
   /**
@@ -837,17 +789,8 @@ class Session {
     await this.quitToTitle();
   }
 
-  /** Leave the room this tab is in (the room hears it): back to no room, and the address to the start. */
   leaveRoom(keepPresentation = false) {
-    const room = this.room;
-    this.room = null;
-    room?.leave();
-    // (Left from the harbour while its game's island was still rising: that stops too, rather than
-    // opening on a table that's gone.)
-    if (room && this.host && useUI.getState().screen !== 'game') this.end();
-    if (useUI.getState().online || useUI.getState().screen === 'harbour') useUI.getState().set({ online: null, ...(useUI.getState().screen === 'harbour' && { screen: 'title' }) });
-    if (!keepPresentation) this.switchPresentation(false);
-    if (room) void import('../online/links').then((m) => { if (!this.room) m.showRoomInUrl(null); });
+    this.online.leave(keepPresentation);
   }
 
   /**
@@ -1029,7 +972,8 @@ class Session {
     this.input = null;
     this.presenter = null;
     this.view = null;
-    this.host?.dispose();
+    // RoomClient keeps the remote host alive until the room is left.
+    if (this.host && !this.host.remote) this.host.dispose();
     this.host = null;
     useUI.getState().set({ flights: [], banners: [], diceRoll: null, busy: false, handDelta: {}, mapPieces: null, endArmed: false, replay: null, interaction: { kind: 'idle' }, choice: null, batch: [], boardFocus: null, placeConfirm: null, paused: false, hurry: false, catchUp: false });
     if (this.world) this.world.animator.speed = animatorSpeed();

@@ -1,4 +1,12 @@
-# Hexplorers 0.3 · Modo proyector
+# Hexplorers 0.4 · Modo compañero
+
+## Primera etapa de la 0.4
+
+- `feature/mobile-companion` parte del tag anotado `v0.3.0`, commit `af22a8b`. En esa referencia pasaron 69 pruebas dirigidas en 13 archivos. El cierre de la 0.3 registra la aceptación manual previa de `/p/CODE`, la sala, el tablero público y los controles de presentación en escritorio. Siguen pendientes las pruebas con móviles físicos, el escaneo del QR en un dispositivo que alcance el origen y el acceso LAN. La continuidad de pantalla completa y Screen Wake Lock depende del navegador y del sistema. [Cierre de la 0.3](#cierre-de-la-030)
+- El usuario aprobó la arquitectura y el alcance multijugador de partida base. Completo sigue como opción predeterminada con sus vistas 2D y 3D. La prioridad es la elección persistente desde el menú principal y la sala, antes de inicializar gráficos. La alternancia durante la partida se evaluará después. [Plan aprobado](docs/companion-mode-v0.4.0.md)
+- `OnlineSession` coordina la sala y `RoomClient` conserva el socket y el host remoto hasta salir de la sala. La escena usa ese host y puede desvincularse sin cancelarlo. El presentador conserva el flujo `seen` y los controles actuales. Continúan vigentes el reloj, las reglas y los permisos del servidor. [Sesión online](src/online/session.ts) · [Presentación](src/app/session.ts)
+- Pasaron 78 pruebas dirigidas en 16 archivos. Cubren la separación del host y la escena, la jugada en tránsito sin duplicados, reconexión por lote y snapshot, reloj, comercio, privacidad, proyector y lógica de la vista 2D. `scripts/local/build.sh multiplayer` completó los chequeos TypeScript del cliente y el servidor y ambos builds de producción. La revisión gráfica manual de Completo en 2D y 3D, espectador y proyector sigue pendiente para esta rama. [Pruebas de sesión](tests/online/session.test.ts)
+- La etapa 2 queda pendiente. Incluye el selector, la preferencia persistente y la entrada al panel compañero sin inicializar GPU.
 
 ## Cierre de la 0.3.0
 

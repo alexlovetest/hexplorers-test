@@ -1,5 +1,5 @@
 // A room, from this client: its socket, what the server says about it (into the online store),
-// and the game once it starts (a RemoteHost, handed to the session to raise the island for). The
+// and the game once it starts (a RemoteHost, lent to the active presentation). The
 // harbour's and the table's controls go through here as intents; nothing here decides anything
 // the room hasn't said.
 
@@ -34,7 +34,7 @@ export function lineText(l: ChatLine): string {
 }
 
 export interface RoomHooks {
-  /** The game has started (or was under way): raise the island for this host. */
+  /** The game has started (or was under way): present this room-owned host. */
   onGame(host: RemoteHost): void;
   /** The room's settings or seats changed (and who you are in it, as it now has it). */
   onRoom?(room: RoomInfo, you: You | null): void;
