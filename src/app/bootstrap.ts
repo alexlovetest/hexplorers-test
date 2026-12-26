@@ -124,11 +124,19 @@ export async function bootstrap({ navigate = true } = {}) {
   if (world.stage.lost) throw new Error('The graphics device was lost.');
   world.animator.speed = animatorSpeed();
   // The graphics device gone (a driver reset, memory pressure): keep the game, ask for a reload.
-  world.onDeviceLost = (message) => {
+  const reportDeviceLoss = (message: string) => {
     session.flushSave();
     flushSettings();
     const saved = useUI.getState().screen === 'game' ? ' Your game is saved: it carries on from here after a reload.' : '';
     useUI.getState().set({ worldReady: false, modal: null, loading: { label: '', progress: 0, error: `${(message || 'The graphics device was lost').replace(/\.$/, '')}.${saved}`, lost: true } });
+  };
+  world.onDeviceLost = (message) => {
+    if (useUI.getState().screen !== 'companion') return reportDeviceLoss(message);
+    const unsubscribe = useUI.subscribe(({ screen }) => {
+      if (screen === 'companion') return;
+      unsubscribe();
+      reportDeviceLoss(message);
+    });
   };
   // Hurrying (a held key, a skipped opening, or online catching up) or pausing changes the animations' pace straight away.
   useUI.subscribe((s, p) => {

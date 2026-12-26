@@ -735,7 +735,7 @@ class Session {
       this.stats = emptyStats();
       addEvents(this.stats, host.initialEvents);
       this.unsubSave = host.subscribe(({ events }) => addEvents(this.stats, events));
-      if (this.world) this.world.drawEnabled = false;
+      this.world?.suspendRendering(true);
       this.companion = new CompanionPresentation(host, me);
       return;
     }
@@ -989,7 +989,7 @@ class Session {
     if (this.companion) {
       this.companion.dispose();
       this.companion = null;
-      if (this.world) this.world.drawEnabled = true;
+      this.world?.suspendRendering(false);
     }
     this.gen++;
     this.introducing = false;

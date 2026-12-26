@@ -129,6 +129,8 @@ export class World {
   boardGroup = new THREE.Group();
   private clock = new THREE.Timer();
   private running = false;
+  private suspended = false;
+  private readonly renderFrame = (time: number) => this.frame(time);
   /** Thunder on its way after a flash (sound is slower than light). */
   private thunder = new Set<ReturnType<typeof setTimeout>>();
   /** Told when the graphics device is lost (nothing more is drawn). */
@@ -352,7 +354,7 @@ export class World {
     });
     this.effects.sunDir.value.copy(this.stage.sunDir);
     this.running = true;
-    this.stage.renderer.setAnimationLoop((time: number) => this.frame(time));
+    this.stage.renderer.setAnimationLoop(this.renderFrame);
     // (Built meanwhile on a worker; frames draw nothing before the first precompile anyway.)
     const scenery = await this.scenery;
     this.distant.fill(scenery.plan);
@@ -916,7 +918,7 @@ export class World {
   }
 
   private frame(vsync?: number) {
-    if (!this.running) return;
+    if (!this.running || this.suspended) return;
     const started = performance.now();
     // Every other refresh on a 120 Hz screen (one at 144 Hz runs about 72): a refresh under 10 ms
     // since the last frame is skipped, which leaves 60 to 90 Hz screens alone; on the idle title,
@@ -1693,6 +1695,15 @@ export class World {
   /** Terrain-specific production life for a hex (installed in setBoard). */
   extraProduce: ((hex: number) => void) | null = null;
 
+  /** Keep a pre-existing scene for the title while Companion owns the screen. */
+  suspendRendering(suspended: boolean) {
+    if (suspended === this.suspended) return;
+    this.suspended = suspended;
+    this.drawEnabled = !suspended;
+    if (!suspended) this.clock.reset();
+    if (this.running) this.stage.renderer.setAnimationLoop(suspended ? null : this.renderFrame);
+  }
+
   dispose() {
     for (const t of this.thunder) clearTimeout(t);
     this.thunder.clear();
@@ -1702,6 +1713,8 @@ export class World {
     this.clearBoard();
     this.ocean?.dispose();
     this.ocean = null;
+    this.oceanSim?.dispose();
+    this.oceanSim = null;
     this.seagrass?.dispose();
     this.seagrass = null;
     for (const p of Object.values(this.particles)) p.dispose();
