@@ -2,7 +2,7 @@
 
 **Estado** · Arquitectura y decisiones funcionales aprobadas el 26 de diciembre de 2026. La autorización de implementación cubre únicamente la etapa 1.
 
-Cada jugador podrá elegir **Completo** o **Compañero** para su partida. Compañero prioriza la mano, el turno y las acciones mientras una pantalla aparte proyecta el tablero. El mapa 2D se abre cuando una acción requiere elegir una ubicación y queda disponible para consulta. Completo conserva íntegramente los tableros actuales 2D y 3D. La prioridad es elegir en los ajustes del menú principal y en la sala de espera, antes de inicializar los gráficos. La alternancia durante una partida, si puede realizarse con la misma identidad, asiento, conexión y estado y con un alcance acotado, podrá incorporarse después. [Roadmap 0.4](roadmap.md#5-interfaz-móvil-de-jugador-sin-3d--04) · [Cierre de la 0.3](../PROGRESS.md#cierre-de-la-030)
+Cada jugador podrá elegir **Completo** o **Compañero** para su partida. Compañero prioriza la mano, el turno y las acciones mientras una pantalla aparte proyecta el tablero. El mapa 2D se abre cuando una acción requiere elegir una ubicación y queda disponible para consulta. Completo conserva íntegramente los tableros actuales 2D y 3D. La prioridad es elegir en los ajustes del menú principal y en la sala de espera, antes de inicializar los gráficos. La alternancia durante una partida, si puede realizarse con la misma identidad, asiento, conexión y estado y con un alcance acotado, podrá incorporarse después. [Roadmap 0.4](roadmap.md#5-interfaz-móvil-de-jugador-sin-3d--04) · [Cierre de la 0.3](releases/v0.3.0.md)
 
 ## 1. Diagnóstico técnico
 
