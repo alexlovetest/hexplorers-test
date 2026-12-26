@@ -14,6 +14,6 @@
 
 **Pendientes.** Aceptación visual de Compañero. También siguen pendientes las pruebas de espectador, móviles físicos, QR con cámara y LAN. La continuidad de pantalla completa y Screen Wake Lock depende del navegador y el sistema. [Riesgos del piloto](docs/releases/v0.2.0.md#riesgos-residuales) · [Validación del proyector](docs/releases/v0.3.0.md#cierre-de-la-030)
 
-**Próxima tarea.** Tras la aceptación y autorización, integrar el mapa 2D bajo demanda y las selecciones espaciales en la etapa 3. [Plan incremental](docs/companion-mode-v0.4.0.md#5-plan-incremental)
+**Etapa 3.** Planificación técnica aprobada. La implementación del mapa 2D bajo demanda y las selecciones espaciales queda pendiente de aceptación visual de Compañero y autorización explícita. [Mapa 2D bajo demanda](docs/companion-mode-v0.4.0.md#etapa-3-mapa-2d-bajo-demanda)
 
 **Versiones cerradas.** [0.1.0](docs/releases/v0.1.0.md) · [0.2.0](docs/releases/v0.2.0.md) · [0.3.0](docs/releases/v0.3.0.md)
